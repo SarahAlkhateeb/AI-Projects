@@ -1,0 +1,225 @@
+{
+ "seed": 20261227,
+ "default_source": "auto",
+ "notes": {
+  "seen": "the 6 transcripts every v2 stage has already read; always train",
+  "narrator": "lecturer only. yt_credit = YouTube description says 'Created by Sal Khan'. pre2011 = uploaded to the Khan Academy channel before 2011-01-01, when Sal Khan was its only presenter. Videos with neither were left out.",
+  "group": "used only to force variety into the frozen split (frozen_min_groups = distinct topics per group)",
+  "default_source": "auto = YouTube ASR track (en-orig) for everyone. Chosen 2026-12-27 from tools/corpus/verbatim_check.py: human captions and Whisper both remove fillers/restarts.",
+  "distractors": "solo educators, ~5k-10k words each, same source and normalisation; split is always `distractor`"
+ },
+ "teachers": {
+  "3b1b": {
+   "channel": "3Blue1Brown",
+   "n_frozen": 4,
+   "n_dev": 3,
+   "frozen_min_groups": {
+    "all": 4
+   },
+   "videos": [
+    {"id": "WUvTyaaNkzM", "topic": "calculus", "seen": true},
+    {"id": "aircAruvnKk", "topic": "computer science", "seen": true, "trim": [{"start_s": 1023.0, "end_s": null, "why": "closing interview with a guest"}]},
+    {"id": "spUNpyF58BY", "topic": "signal processing", "seen": true},
+    {"id": "9vKqVkMQHKk", "topic": "calculus", "group": "all"},
+    {"id": "S0_qX4VJhMQ", "topic": "calculus", "group": "all"},
+    {"id": "rfG8ce4nNh0", "topic": "calculus", "group": "all"},
+    {"id": "PFDu9oVAE-g", "topic": "linear algebra", "group": "all"},
+    {"id": "TgKwz5Ikpc8", "topic": "linear algebra", "group": "all"},
+    {"id": "O85OWBJ2ayo", "topic": "linear algebra", "group": "all"},
+    {"id": "HZGCoVF3YvM", "topic": "probability", "group": "all"},
+    {"id": "zeJD6dqJ5lo", "topic": "probability", "group": "all"},
+    {"id": "IaSGqQa5O-M", "topic": "probability", "group": "all"},
+    {"id": "KTzGBJPuJwM", "topic": "physics", "group": "all"},
+    {"id": "aXRTczANuIs", "topic": "physics", "group": "all"},
+    {"id": "6dTyOl1fmDo", "topic": "physics", "group": "all"},
+    {"id": "rB83DpBJQsE", "topic": "physics", "group": "all"},
+    {"id": "p_di4Zn4wz4", "topic": "differential equations", "group": "all"},
+    {"id": "IHZwWFHWa-w", "topic": "computer science", "group": "all", "trim": [{"start_s": 1058.0, "end_s": 1198.0, "why": "interview snippet with a guest"}]},
+    {"id": "X8jsijhllIA", "topic": "computer science", "group": "all"},
+    {"id": "bBC-nXj3Ng4", "topic": "computer science", "group": "all"},
+    {"id": "wjZofJX0v4M", "topic": "computer science", "group": "all"},
+    {"id": "9-Jl0dxWQs8", "topic": "computer science", "group": "all"},
+    {"id": "EK32jo7i5LQ", "topic": "number theory", "group": "all"},
+    {"id": "mH0oCDa74tE", "topic": "group theory", "group": "all"}
+   ]
+  },
+  "lecturer": {
+   "channel": "Khan Academy",
+   "narrator": "Sal Khan",
+   "n_frozen": 6,
+   "n_dev": 4,
+   "frozen_min_groups": {
+    "non_maths": 3,
+    "maths": 2
+   },
+   "videos": [
+    {"id": "N2PpRnFqnqY", "topic": "calculus", "group": "maths", "narrator": "yt_credit", "seen": true, "credit": "Created by Sal Khan"},
+    {"id": "rAof9Ld5sOg", "topic": "calculus", "group": "maths", "narrator": "pre2011", "seen": true, "uploaded": "20071003"},
+    {"id": "bRZmfc1YFsQ", "topic": "calculus", "group": "maths", "narrator": "yt_credit", "seen": true, "credit": "Created by Sal Khan"},
+    {"id": "ANyVpMS3HL4", "topic": "calculus", "group": "maths", "narrator": "pre2011", "uploaded": "20091102"},
+    {"id": "mgNtPOgFje0", "topic": "calculus", "group": "maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "epgwuzzDHsQ", "topic": "calculus", "group": "maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "Qm_OS-8COwU", "topic": "linear algebra", "group": "maths", "narrator": "pre2011", "uploaded": "20091008"},
+    {"id": "CrV1xCWdY-g", "topic": "linear algebra", "group": "maths", "narrator": "pre2011", "uploaded": "20091009"},
+    {"id": "4qfdCwys2ew", "topic": "differential equations", "group": "maths", "narrator": "pre2011", "uploaded": "20091007"},
+    {"id": "9G0w61pZPig", "topic": "probability", "group": "maths", "narrator": "pre2011", "uploaded": "20090126"},
+    {"id": "J1twbrHel3o", "topic": "statistics", "group": "maths", "narrator": "pre2011", "uploaded": "20100127"},
+    {"id": "JNm3M9cqWyc", "topic": "statistics", "group": "maths", "narrator": "pre2011", "uploaded": "20100127"},
+    {"id": "BDWqwcTtZa0", "topic": "history", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "0t4MF9ZoppM", "topic": "history", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "VO40SpSBjbc", "topic": "history", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "9e9GWdT2pEQ", "topic": "history", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "MEGyRgYJKEY", "topic": "history", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "MmRgMAZyYN0", "topic": "history", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "EtZnPoYbRyA", "topic": "history", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "oTbvYGH_Hiw", "topic": "civics", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "E-HOz8T6tAo", "topic": "finance", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "ZUEjRYe7MRk", "topic": "finance", "group": "non_maths", "narrator": "pre2011", "uploaded": "20080925"},
+    {"id": "y-1Gh4ewklY", "topic": "finance", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "mtL_plJXv3c", "topic": "finance", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "cppxO67e6eo", "topic": "finance", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "I7FDx4DPapw", "topic": "finance", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "m5xu4r0szaA", "topic": "economics", "group": "non_maths", "narrator": "pre2011", "uploaded": "20101025"},
+    {"id": "pRIELoITIHI", "topic": "economics", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "vUOiOi-XaoQ", "topic": "economics", "group": "non_maths", "narrator": "pre2011", "uploaded": "20090406"},
+    {"id": "juM2ROSLWfw", "topic": "biology", "group": "non_maths", "narrator": "pre2011", "uploaded": "20091211"},
+    {"id": "GcjgWov7mTM", "topic": "biology", "group": "non_maths", "narrator": "pre2011", "uploaded": "20090921"},
+    {"id": "-rsYk4eCKnA", "topic": "biology", "group": "non_maths", "narrator": "pre2011", "uploaded": "20100202"},
+    {"id": "eEUvRrhmcxM", "topic": "biology", "group": "non_maths", "narrator": "pre2011", "uploaded": "20090930"},
+    {"id": "0h5Jd7sgQWY", "topic": "biology", "group": "non_maths", "narrator": "pre2011", "uploaded": "20091004"},
+    {"id": "TDoGrbpJJ14", "topic": "biology", "group": "non_maths", "narrator": "pre2011", "uploaded": "20091002"},
+    {"id": "vShCnTY1-T0", "topic": "chemistry", "group": "non_maths", "narrator": "pre2011", "uploaded": "20090907"},
+    {"id": "ViAmQivKif0", "topic": "chemistry", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "ywqg9PorTAw", "topic": "chemistry", "group": "non_maths", "narrator": "pre2011", "uploaded": "20090826"},
+    {"id": "qOwCpnQsDLM", "topic": "astronomy", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"},
+    {"id": "JoL2pO3O0rg", "topic": "astronomy", "group": "non_maths", "narrator": "yt_credit", "credit": "Created by Sal Khan"}
+   ]
+  }
+ },
+ "distractors": {
+  "mathologer": {
+   "channel": "Mathologer",
+   "videos": [
+    {"id": "-dhHrg-KbJ0", "topic": "maths"},
+    {"id": "LFwSIdLSosI", "topic": "maths"},
+    {"id": "leFep9yt3JY", "topic": "maths"}
+   ]
+  },
+  "reducible": {
+   "channel": "Reducible",
+   "videos": [
+    {"id": "h7apO7q16V0", "topic": "computer science"},
+    {"id": "B3y0RsVCyrw", "topic": "computer science"}
+   ]
+  },
+  "veritasium": {
+   "channel": "Veritasium",
+   "videos": [
+    {"id": "ovJcsL7vyrk", "topic": "physics"},
+    {"id": "HeQX2HjkcNo", "topic": "maths"}
+   ]
+  },
+  "vsauce": {
+   "channel": "Vsauce",
+   "videos": [
+    {"id": "s86-Z-CbaHA", "topic": "maths", "note": "one one-word reply from a second speaker near 1423 s, kept"},
+    {"id": "SrU9YDoXE88", "topic": "maths"}
+   ]
+  },
+  "cgp_grey": {
+   "channel": "CGP Grey",
+   "videos": [
+    {"id": "rStL7niR7gs", "topic": "civics"},
+    {"id": "7Pq-S557XQU", "topic": "civics"},
+    {"id": "7wC42HgLA4k", "topic": "civics"}
+   ]
+  },
+  "organic_chemistry_tutor": {
+   "channel": "The Organic Chemistry Tutor",
+   "videos": [
+    {"id": "YNstP0ESndU", "topic": "calculus / chemistry"},
+    {"id": "7Cfq0ilw7ps", "topic": "calculus / chemistry"}
+   ]
+  },
+  "professor_dave": {
+   "channel": "Professor Dave Explains",
+   "videos": [
+    {"id": "SUPQVg1vO0Q", "topic": "biology / chemistry"},
+    {"id": "hePb00CqvP0", "topic": "biology / chemistry"},
+    {"id": "a9DsKcyUErw", "topic": "biology / chemistry"},
+    {"id": "3Tp2lfnA_UI", "topic": "biology / chemistry"},
+    {"id": "dAF5FngVa7A", "topic": "biology / chemistry"}
+   ]
+  },
+  "bozeman_science": {
+   "channel": "Bozeman Science",
+   "videos": [
+    {"id": "g78utcLQrJ4", "topic": "biology"},
+    {"id": "0IJMRsTcwcg", "topic": "biology"},
+    {"id": "R6La6_kIr9g", "topic": "biology"},
+    {"id": "mjQ_yN5znyk", "topic": "biology"}
+   ]
+  },
+  "tyler_dewitt": {
+   "channel": "Tyler DeWitt",
+   "videos": [
+    {"id": "wI56mHUDJgQ", "topic": "chemistry"},
+    {"id": "hY7lzRBylSk", "topic": "chemistry"},
+    {"id": "HMAOrGpkTsQ", "topic": "chemistry"},
+    {"id": "EboWeWmh5Pg", "topic": "chemistry"},
+    {"id": "6CfSyGd5Ry4", "topic": "chemistry"}
+   ]
+  },
+  "statquest": {
+   "channel": "StatQuest with Josh Starmer",
+   "videos": [
+    {"id": "vemZtEM63GY", "topic": "statistics"},
+    {"id": "0oc49DyA3hU", "topic": "statistics"},
+    {"id": "7ArmBVF2dCs", "topic": "statistics"}
+   ]
+  },
+  "john_green": {
+   "channel": "CrashCourse",
+   "videos": [
+    {"id": "lTTvKwCylFY", "topic": "history"},
+    {"id": "HlUiSBXQHCw", "topic": "history"},
+    {"id": "y9HjvHZfCUI", "topic": "history"},
+    {"id": "j0qbzNHmfW0", "topic": "history"}
+   ]
+  },
+  "jacob_clifford": {
+   "channel": "Jacob Clifford",
+   "videos": [
+    {"id": "bgqTkGKTsWE", "topic": "economics"},
+    {"id": "q7CaCE58Jug", "topic": "economics"}
+   ]
+  },
+  "gilbert_strang": {
+   "channel": "MIT OpenCourseWare",
+   "videos": [
+    {"id": "J7DzL2_Na80", "topic": "linear algebra"}
+   ]
+  },
+  "walter_lewin": {
+   "channel": "Lectures by Walter Lewin. They will make you ♥ Physics.",
+   "videos": [
+    {"id": "oduZsA0Tk58", "topic": "physics", "note": "one short student reply near 2745 s, kept"}
+   ]
+  },
+  "eddie_woo": {
+   "channel": "Eddie Woo",
+   "videos": [
+    {"id": "tt2DGYOi3hc", "topic": "calculus"},
+    {"id": "50Bda5VKbqA", "topic": "calculus"},
+    {"id": "jY25uxFoLG0", "topic": "calculus"},
+    {"id": "i4g1krYYIFE", "topic": "calculus"}
+   ]
+  },
+  "ben_eater": {
+   "channel": "Ben Eater",
+   "videos": [
+    {"id": "yl8vPW5hydQ", "topic": "computer science"}
+   ]
+  }
+ }
+}

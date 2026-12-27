@@ -1,0 +1,150 @@
+{
+ "note": "authoritative video split, written by collect.py; never edit an existing line",
+ "seed": 20261227,
+ "splits": {
+  "3b1b": {
+   "WUvTyaaNkzM": "train",
+   "aircAruvnKk": "train",
+   "spUNpyF58BY": "train",
+   "9vKqVkMQHKk": "train",
+   "S0_qX4VJhMQ": "frozen",
+   "rfG8ce4nNh0": "train",
+   "PFDu9oVAE-g": "train",
+   "TgKwz5Ikpc8": "frozen",
+   "O85OWBJ2ayo": "train",
+   "HZGCoVF3YvM": "train",
+   "zeJD6dqJ5lo": "frozen",
+   "IaSGqQa5O-M": "train",
+   "KTzGBJPuJwM": "train",
+   "aXRTczANuIs": "train",
+   "6dTyOl1fmDo": "train",
+   "rB83DpBJQsE": "train",
+   "p_di4Zn4wz4": "train",
+   "IHZwWFHWa-w": "dev",
+   "X8jsijhllIA": "dev",
+   "bBC-nXj3Ng4": "train",
+   "wjZofJX0v4M": "frozen",
+   "9-Jl0dxWQs8": "dev",
+   "EK32jo7i5LQ": "train",
+   "mH0oCDa74tE": "train"
+  },
+  "lecturer": {
+   "N2PpRnFqnqY": "train",
+   "rAof9Ld5sOg": "train",
+   "bRZmfc1YFsQ": "train",
+   "ANyVpMS3HL4": "train",
+   "mgNtPOgFje0": "train",
+   "epgwuzzDHsQ": "train",
+   "Qm_OS-8COwU": "frozen",
+   "CrV1xCWdY-g": "train",
+   "4qfdCwys2ew": "train",
+   "9G0w61pZPig": "train",
+   "J1twbrHel3o": "frozen",
+   "JNm3M9cqWyc": "train",
+   "BDWqwcTtZa0": "train",
+   "0t4MF9ZoppM": "train",
+   "VO40SpSBjbc": "train",
+   "9e9GWdT2pEQ": "dev",
+   "MEGyRgYJKEY": "train",
+   "MmRgMAZyYN0": "train",
+   "EtZnPoYbRyA": "train",
+   "oTbvYGH_Hiw": "train",
+   "E-HOz8T6tAo": "dev",
+   "ZUEjRYe7MRk": "train",
+   "y-1Gh4ewklY": "train",
+   "mtL_plJXv3c": "frozen",
+   "cppxO67e6eo": "train",
+   "I7FDx4DPapw": "train",
+   "m5xu4r0szaA": "frozen",
+   "pRIELoITIHI": "train",
+   "vUOiOi-XaoQ": "dev",
+   "juM2ROSLWfw": "train",
+   "GcjgWov7mTM": "train",
+   "-rsYk4eCKnA": "train",
+   "eEUvRrhmcxM": "train",
+   "0h5Jd7sgQWY": "train",
+   "TDoGrbpJJ14": "train",
+   "vShCnTY1-T0": "train",
+   "ViAmQivKif0": "frozen",
+   "ywqg9PorTAw": "dev",
+   "qOwCpnQsDLM": "frozen",
+   "JoL2pO3O0rg": "train"
+  },
+  "mathologer": {
+   "-dhHrg-KbJ0": "distractor",
+   "LFwSIdLSosI": "distractor",
+   "leFep9yt3JY": "distractor"
+  },
+  "reducible": {
+   "h7apO7q16V0": "distractor",
+   "B3y0RsVCyrw": "distractor"
+  },
+  "veritasium": {
+   "ovJcsL7vyrk": "distractor",
+   "HeQX2HjkcNo": "distractor"
+  },
+  "vsauce": {
+   "s86-Z-CbaHA": "distractor",
+   "SrU9YDoXE88": "distractor"
+  },
+  "cgp_grey": {
+   "rStL7niR7gs": "distractor",
+   "7Pq-S557XQU": "distractor",
+   "7wC42HgLA4k": "distractor"
+  },
+  "organic_chemistry_tutor": {
+   "YNstP0ESndU": "distractor",
+   "7Cfq0ilw7ps": "distractor"
+  },
+  "professor_dave": {
+   "SUPQVg1vO0Q": "distractor",
+   "hePb00CqvP0": "distractor",
+   "a9DsKcyUErw": "distractor",
+   "3Tp2lfnA_UI": "distractor",
+   "dAF5FngVa7A": "distractor"
+  },
+  "bozeman_science": {
+   "g78utcLQrJ4": "distractor",
+   "0IJMRsTcwcg": "distractor",
+   "R6La6_kIr9g": "distractor",
+   "mjQ_yN5znyk": "distractor"
+  },
+  "tyler_dewitt": {
+   "wI56mHUDJgQ": "distractor",
+   "hY7lzRBylSk": "distractor",
+   "HMAOrGpkTsQ": "distractor",
+   "EboWeWmh5Pg": "distractor",
+   "6CfSyGd5Ry4": "distractor"
+  },
+  "statquest": {
+   "vemZtEM63GY": "distractor",
+   "0oc49DyA3hU": "distractor",
+   "7ArmBVF2dCs": "distractor"
+  },
+  "john_green": {
+   "lTTvKwCylFY": "distractor",
+   "HlUiSBXQHCw": "distractor",
+   "y9HjvHZfCUI": "distractor",
+   "j0qbzNHmfW0": "distractor"
+  },
+  "jacob_clifford": {
+   "bgqTkGKTsWE": "distractor",
+   "q7CaCE58Jug": "distractor"
+  },
+  "gilbert_strang": {
+   "J7DzL2_Na80": "distractor"
+  },
+  "walter_lewin": {
+   "oduZsA0Tk58": "distractor"
+  },
+  "eddie_woo": {
+   "tt2DGYOi3hc": "distractor",
+   "50Bda5VKbqA": "distractor",
+   "jY25uxFoLG0": "distractor",
+   "i4g1krYYIFE": "distractor"
+  },
+  "ben_eater": {
+   "yl8vPW5hydQ": "distractor"
+  }
+ }
+}
