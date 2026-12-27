@@ -1,0 +1,7 @@
+# LLM reply cache and usage ledger (replies quote third-party transcripts)
+cache/
+# Test pages, answer keys and collected answers: transcript passages and participants' names
+human/
+# Generated control texts: they share runs of up to 9-10 words with third-party transcripts
+results/controls/
+__pycache__/

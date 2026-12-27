@@ -1,0 +1,213 @@
+{
+ "teacher": "lecturer",
+ "words": 1000,
+ "corpus": {
+  "manifest": "data/manifest.json",
+  "manifest_sha1": "08552d70b07387c9d5bb6e5e4fbfaba269051826",
+  "n_videos": 108,
+  "provisional_fixture": false,
+  "missing_files": [],
+  "educators": {
+   "3b1b": {
+    "videos": 24,
+    "words": 93986,
+    "splits": {
+     "train": 17,
+     "frozen": 4,
+     "dev": 3
+    }
+   },
+   "lecturer": {
+    "videos": 40,
+    "words": 107955,
+    "splits": {
+     "train": 30,
+     "frozen": 6,
+     "dev": 4
+    }
+   },
+   "mathologer": {
+    "videos": 3,
+    "words": 8501,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "reducible": {
+    "videos": 2,
+    "words": 9419,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "veritasium": {
+    "videos": 2,
+    "words": 8023,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "vsauce": {
+    "videos": 2,
+    "words": 6704,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "cgp_grey": {
+    "videos": 3,
+    "words": 6946,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "organic_chemistry_tutor": {
+    "videos": 2,
+    "words": 5772,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "professor_dave": {
+    "videos": 5,
+    "words": 6657,
+    "splits": {
+     "distractor": 5
+    }
+   },
+   "bozeman_science": {
+    "videos": 4,
+    "words": 9695,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "tyler_dewitt": {
+    "videos": 5,
+    "words": 8685,
+    "splits": {
+     "distractor": 5
+    }
+   },
+   "statquest": {
+    "videos": 3,
+    "words": 7109,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "john_green": {
+    "videos": 4,
+    "words": 9829,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "jacob_clifford": {
+    "videos": 2,
+    "words": 9588,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "gilbert_strang": {
+    "videos": 1,
+    "words": 5186,
+    "splits": {
+     "distractor": 1
+    }
+   },
+   "walter_lewin": {
+    "videos": 1,
+    "words": 6072,
+    "splits": {
+     "distractor": 1
+    }
+   },
+   "eddie_woo": {
+    "videos": 4,
+    "words": 8526,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "ben_eater": {
+    "videos": 1,
+    "words": 11213,
+    "splits": {
+     "distractor": 1
+    }
+   }
+  }
+ },
+ "n_same_videos": 34,
+ "n_other_videos": 68,
+ "verifiers": {
+  "imp_margin": {
+   "auc_by_video": 0.982,
+   "other_p75": 0.27,
+   "other_p90": 0.56,
+   "other_p95": 0.63,
+   "same_p5": 0.49,
+   "same_p10": 0.59,
+   "same_p25": 0.84,
+   "real_nearest_share": 0.4,
+   "real_top3_share": 0.77,
+   "n_windows": 65
+  },
+  "delta_cos": {
+   "auc_by_video": 0.97,
+   "other_p75": 0.22,
+   "other_p90": 0.43,
+   "other_p95": 0.59,
+   "same_p5": 0.37,
+   "same_p10": 0.52,
+   "same_p25": 0.68,
+   "real_nearest_share": 0.25,
+   "real_top3_share": 0.66,
+   "n_windows": 65
+  },
+  "lambdag": {
+   "auc_by_video": 0.967,
+   "other_p75": 0.23,
+   "other_p90": 0.37,
+   "other_p95": 0.46,
+   "same_p5": 0.28,
+   "same_p10": 0.61,
+   "same_p25": 0.85,
+   "real_nearest_share": 0.74,
+   "real_top3_share": 0.89,
+   "n_windows": 65
+  }
+ },
+ "pass_two_of_three": {
+  "0.3": {
+   "same_teacher": 1.0,
+   "other_educators": 0.18
+  },
+  "0.4": {
+   "same_teacher": 1.0,
+   "other_educators": 0.1
+  },
+  "0.5": {
+   "same_teacher": 0.94,
+   "other_educators": 0.06
+  },
+  "0.6": {
+   "same_teacher": 0.88,
+   "other_educators": 0.03
+  },
+  "0.7": {
+   "same_teacher": 0.79,
+   "other_educators": 0.01
+  },
+  "0.8": {
+   "same_teacher": 0.71,
+   "other_educators": 0.0
+  },
+  "0.9": {
+   "same_teacher": 0.56,
+   "other_educators": 0.0
+  }
+ }
+}

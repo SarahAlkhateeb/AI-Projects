@@ -1,0 +1,3585 @@
+{
+ "tag": "maths_3b1b",
+ "created": "2026-12-27 22:22:13",
+ "corpus": {
+  "manifest": "data/manifest.json",
+  "manifest_sha1": "08552d70b07387c9d5bb6e5e4fbfaba269051826",
+  "n_videos": 108,
+  "provisional_fixture": false,
+  "missing_files": [],
+  "educators": {
+   "3b1b": {
+    "videos": 24,
+    "words": 93986,
+    "splits": {
+     "train": 17,
+     "frozen": 4,
+     "dev": 3
+    }
+   },
+   "lecturer": {
+    "videos": 40,
+    "words": 107955,
+    "splits": {
+     "train": 30,
+     "frozen": 6,
+     "dev": 4
+    }
+   },
+   "mathologer": {
+    "videos": 3,
+    "words": 8501,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "reducible": {
+    "videos": 2,
+    "words": 9419,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "veritasium": {
+    "videos": 2,
+    "words": 8023,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "vsauce": {
+    "videos": 2,
+    "words": 6704,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "cgp_grey": {
+    "videos": 3,
+    "words": 6946,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "organic_chemistry_tutor": {
+    "videos": 2,
+    "words": 5772,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "professor_dave": {
+    "videos": 5,
+    "words": 6657,
+    "splits": {
+     "distractor": 5
+    }
+   },
+   "bozeman_science": {
+    "videos": 4,
+    "words": 9695,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "tyler_dewitt": {
+    "videos": 5,
+    "words": 8685,
+    "splits": {
+     "distractor": 5
+    }
+   },
+   "statquest": {
+    "videos": 3,
+    "words": 7109,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "john_green": {
+    "videos": 4,
+    "words": 9829,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "jacob_clifford": {
+    "videos": 2,
+    "words": 9588,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "gilbert_strang": {
+    "videos": 1,
+    "words": 5186,
+    "splits": {
+     "distractor": 1
+    }
+   },
+   "walter_lewin": {
+    "videos": 1,
+    "words": 6072,
+    "splits": {
+     "distractor": 1
+    }
+   },
+   "eddie_woo": {
+    "videos": 4,
+    "words": 8526,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "ben_eater": {
+    "videos": 1,
+    "words": 11213,
+    "splits": {
+     "distractor": 1
+    }
+   }
+  }
+ },
+ "provisional": false,
+ "args": {
+  "scripts": [
+   "runs/demo2/scripts/3b1b.md",
+   "runs/demo3/scripts/3b1b.md"
+  ],
+  "teacher": "3b1b",
+  "topic": "How to spot a misleading chart",
+  "reference_video": null,
+  "reference_subject": "maths",
+  "tag": "maths_3b1b",
+  "seed": 0,
+  "no_llm": false,
+  "no_judge": true,
+  "pipeline_videos": [
+   "WUvTyaaNkzM",
+   "aircAruvnKk",
+   "spUNpyF58BY"
+  ],
+  "control_samples": 5,
+  "judge_pairs": 4,
+  "judge_real_controls": 2,
+  "real_per_video": 2,
+  "floor_per_educator": 6
+ },
+ "writer_model_for_controls": "claude-sonnet-5-5",
+ "teachers": {
+  "3b1b": {
+   "teacher": "3b1b",
+   "mode": "frozen_maths",
+   "reference_videos": [
+    "S0_qX4VJhMQ",
+    "TgKwz5Ikpc8",
+    "zeJD6dqJ5lo"
+   ],
+   "reference_words": 11888,
+   "profile_words": 2684,
+   "n_educators": 18,
+   "controls_note": null,
+   "items": [
+    {
+     "name": "demo2/3b1b",
+     "kind": "script",
+     "words": 985,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.57,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.573,
+       "position_ci95_real_videos": [
+        0.516,
+        0.629
+       ],
+       "beats_floor_share": 0.973,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": -0.0042,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.48,
+       "position_ci95_real_videos": [
+        0.412,
+        0.618
+       ],
+       "beats_floor_share": 0.946,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.0932,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.451,
+       "position_ci95_real_videos": [
+        0.357,
+        0.533
+       ],
+       "beats_floor_share": 0.946,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.6011,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 0.77,
+       "position_ci95_real_videos": [
+        0.683,
+        0.822
+       ],
+       "beats_floor_share": 0.946,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.1016,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": -0.069,
+       "position_ci95_real_videos": [
+        -0.392,
+        0.04
+       ],
+       "beats_floor_share": 0.351,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 2,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "delta_cos": {
+       "rank": 2,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "lambdag": {
+       "rank": 3,
+       "of": 18,
+       "target_is_nearest": false
+      }
+     },
+     "lift": {
+      "longest_ngram": 13,
+      "example": "all of this ...",
+      "source": "WUvTyaaNkzM",
+      "share_6grams": 0.008
+     }
+    },
+    {
+     "name": "demo3/3b1b",
+     "kind": "script",
+     "words": 923,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.59,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.598,
+       "position_ci95_real_videos": [
+        0.543,
+        0.654
+       ],
+       "beats_floor_share": 0.973,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": -0.0047,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.465,
+       "position_ci95_real_videos": [
+        0.398,
+        0.602
+       ],
+       "beats_floor_share": 0.946,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.1284,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.591,
+       "position_ci95_real_videos": [
+        0.481,
+        0.679
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5777,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 0.907,
+       "position_ci95_real_videos": [
+        0.828,
+        0.953
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.15,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.1007,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": -0.078,
+       "position_ci95_real_videos": [
+        -0.404,
+        0.031
+       ],
+       "beats_floor_share": 0.351,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 2,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "delta_cos": {
+       "rank": 4,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "lambdag": {
+       "rank": 2,
+       "of": 18,
+       "target_is_nearest": false
+      }
+     },
+     "lift": {
+      "longest_ngram": 7,
+      "example": "i want you ...",
+      "source": "aircAruvnKk",
+      "share_6grams": 0.0021
+     }
+    },
+    {
+     "name": "pooled/3b1b",
+     "kind": "pooled",
+     "words": 1908,
+     "anchor_words": 1500,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 34,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.68,
+       "floor_median": 0.08,
+       "ceiling_median": 0.97,
+       "position": 0.674,
+       "position_ci95_real_videos": [
+        0.615,
+        0.713
+       ],
+       "beats_floor_share": 0.971,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.975,
+        "ci95": [
+         0.963,
+         0.986
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.996,
+         "lecturer": 0.977
+        },
+        "at_words": 1000
+       }
+      },
+      "imp_margin": {
+       "score": 0.0011,
+       "floor_median": -0.0236,
+       "ceiling_median": 0.0203,
+       "position": 0.563,
+       "position_ci95_real_videos": [
+        0.472,
+        0.7
+       ],
+       "beats_floor_share": 0.971,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.968,
+        "ci95": [
+         0.95,
+         0.985
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.996,
+         "lecturer": 0.947
+        },
+        "at_words": 1000
+       }
+      },
+      "delta_cos": {
+       "score": 0.1286,
+       "floor_median": -0.0263,
+       "ceiling_median": 0.3084,
+       "position": 0.463,
+       "position_ci95_real_videos": [
+        0.405,
+        0.555
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.947,
+        "ci95": [
+         0.922,
+         0.968
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.976,
+         "lecturer": 0.937
+        },
+        "at_words": 1000
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5291,
+       "floor_median": -0.6635,
+       "ceiling_median": -0.4635,
+       "position": 0.672,
+       "position_ci95_real_videos": [
+        0.549,
+        0.747
+       ],
+       "beats_floor_share": 0.971,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.844,
+        "ci95": [
+         0.807,
+         0.882
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.938,
+         "lecturer": 0.531
+        },
+        "at_words": 1000
+       }
+      },
+      "lambdag": {
+       "score": 0.1073,
+       "floor_median": 0.1033,
+       "ceiling_median": 0.2345,
+       "position": 0.03,
+       "position_ci95_real_videos": [
+        -0.349,
+        0.13
+       ],
+       "beats_floor_share": 0.529,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.963,
+        "ci95": [
+         0.94,
+         0.984
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.968,
+         "lecturer": 0.907
+        },
+        "at_words": 1000
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "delta_cos": {
+       "rank": 2,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "lambdag": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      }
+     },
+     "lift": {
+      "longest_ngram": 13,
+      "example": "all of this ...",
+      "source": "WUvTyaaNkzM",
+      "share_6grams": 0.0052
+     }
+    },
+    {
+     "name": "unstyled1/3b1b",
+     "kind": "unstyled",
+     "words": 966,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.31,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.256,
+       "position_ci95_real_videos": [
+        0.155,
+        0.308
+       ],
+       "beats_floor_share": 0.784,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": -0.0105,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.287,
+       "position_ci95_real_videos": [
+        0.223,
+        0.439
+       ],
+       "beats_floor_share": 0.865,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.1027,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.489,
+       "position_ci95_real_videos": [
+        0.391,
+        0.571
+       ],
+       "beats_floor_share": 0.946,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.6262,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 0.623,
+       "position_ci95_real_videos": [
+        0.526,
+        0.684
+       ],
+       "beats_floor_share": 0.919,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.1299,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": 0.17,
+       "position_ci95_real_videos": [
+        -0.072,
+        0.291
+       ],
+       "beats_floor_share": 0.622,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 2,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "delta_cos": {
+       "rank": 6,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "lambdag": {
+       "rank": 2,
+       "of": 18,
+       "target_is_nearest": false
+      }
+     },
+     "lift": {
+      "longest_ngram": 5,
+      "example": "what exactly is ...",
+      "source": "spUNpyF58BY",
+      "share_6grams": 0.0
+     }
+    },
+    {
+     "name": "unstyled2/3b1b",
+     "kind": "unstyled",
+     "words": 918,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.14,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.049,
+       "position_ci95_real_videos": [
+        -0.085,
+        0.106
+       ],
+       "beats_floor_share": 0.595,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": -0.0152,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.14,
+       "position_ci95_real_videos": [
+        0.072,
+        0.312
+       ],
+       "beats_floor_share": 0.784,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.0921,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.446,
+       "position_ci95_real_videos": [
+        0.353,
+        0.528
+       ],
+       "beats_floor_share": 0.946,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.6316,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 0.591,
+       "position_ci95_real_videos": [
+        0.491,
+        0.655
+       ],
+       "beats_floor_share": 0.892,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.1091,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": -0.006,
+       "position_ci95_real_videos": [
+        -0.307,
+        0.101
+       ],
+       "beats_floor_share": 0.486,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 6,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "delta_cos": {
+       "rank": 7,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "lambdag": {
+       "rank": 4,
+       "of": 18,
+       "target_is_nearest": false
+      }
+     },
+     "lift": {
+      "longest_ngram": 5,
+      "example": "the good news ...",
+      "source": "mH0oCDa74tE",
+      "share_6grams": 0.0
+     }
+    },
+    {
+     "name": "unstyled3/3b1b",
+     "kind": "unstyled",
+     "words": 945,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.11,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.012,
+       "position_ci95_real_videos": [
+        -0.127,
+        0.072
+       ],
+       "beats_floor_share": 0.541,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": -0.0186,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.035,
+       "position_ci95_real_videos": [
+        -0.045,
+        0.225
+       ],
+       "beats_floor_share": 0.622,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.1089,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.513,
+       "position_ci95_real_videos": [
+        0.413,
+        0.597
+       ],
+       "beats_floor_share": 0.973,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5995,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 0.779,
+       "position_ci95_real_videos": [
+        0.693,
+        0.831
+       ],
+       "beats_floor_share": 0.946,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.0639,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": -0.389,
+       "position_ci95_real_videos": [
+        -0.834,
+        -0.247
+       ],
+       "beats_floor_share": 0.162,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 5,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "delta_cos": {
+       "rank": 6,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "lambdag": {
+       "rank": 7,
+       "of": 18,
+       "target_is_nearest": false
+      }
+     },
+     "lift": {
+      "longest_ngram": 5,
+      "example": "the height of ...",
+      "source": "IaSGqQa5O-M",
+      "share_6grams": 0.0
+     }
+    },
+    {
+     "name": "unstyled4/3b1b",
+     "kind": "unstyled",
+     "words": 930,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.42,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.39,
+       "position_ci95_real_videos": [
+        0.311,
+        0.44
+       ],
+       "beats_floor_share": 0.946,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": -0.009,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.332,
+       "position_ci95_real_videos": [
+        0.267,
+        0.477
+       ],
+       "beats_floor_share": 0.892,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.1531,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.689,
+       "position_ci95_real_videos": [
+        0.564,
+        0.79
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5386,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 1.135,
+       "position_ci95_real_videos": [
+        1.058,
+        1.22
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.75,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.1001,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": -0.082,
+       "position_ci95_real_videos": [
+        -0.41,
+        0.026
+       ],
+       "beats_floor_share": 0.351,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 2,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "delta_cos": {
+       "rank": 5,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "lambdag": {
+       "rank": 5,
+       "of": 18,
+       "target_is_nearest": false
+      }
+     },
+     "lift": {
+      "longest_ngram": 5,
+      "example": "the good news ...",
+      "source": "mH0oCDa74tE",
+      "share_6grams": 0.0
+     }
+    },
+    {
+     "name": "unstyled5/3b1b",
+     "kind": "unstyled",
+     "words": 908,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.31,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.256,
+       "position_ci95_real_videos": [
+        0.155,
+        0.308
+       ],
+       "beats_floor_share": 0.784,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": -0.0131,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.205,
+       "position_ci95_real_videos": [
+        0.141,
+        0.37
+       ],
+       "beats_floor_share": 0.811,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.1263,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.583,
+       "position_ci95_real_videos": [
+        0.474,
+        0.67
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.6269,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 0.618,
+       "position_ci95_real_videos": [
+        0.521,
+        0.68
+       ],
+       "beats_floor_share": 0.919,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.1414,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": 0.267,
+       "position_ci95_real_videos": [
+        0.073,
+        0.413
+       ],
+       "beats_floor_share": 0.73,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 3,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "delta_cos": {
+       "rank": 5,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "lambdag": {
+       "rank": 2,
+       "of": 18,
+       "target_is_nearest": false
+      }
+     },
+     "lift": {
+      "longest_ngram": 5,
+      "example": "on the other ...",
+      "source": "TgKwz5Ikpc8",
+      "share_6grams": 0.0
+     }
+    },
+    {
+     "name": "fewshot1/3b1b",
+     "kind": "fewshot",
+     "words": 989,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.83,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.89,
+       "position_ci95_real_videos": [
+        0.849,
+        0.986
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.2,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": 0.0084,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.87,
+       "position_ci95_real_videos": [
+        0.779,
+        1.018
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.35,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.1694,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.754,
+       "position_ci95_real_videos": [
+        0.617,
+        0.862
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.15,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5524,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 1.055,
+       "position_ci95_real_videos": [
+        0.988,
+        1.12
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.55,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.1353,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": 0.216,
+       "position_ci95_real_videos": [
+        0.012,
+        0.349
+       ],
+       "beats_floor_share": 0.676,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "delta_cos": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "lambdag": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      }
+     },
+     "lift": {
+      "longest_ngram": 5,
+      "example": "is proportional to ...",
+      "source": "O85OWBJ2ayo",
+      "share_6grams": 0.0
+     }
+    },
+    {
+     "name": "fewshot2/3b1b",
+     "kind": "fewshot",
+     "words": 978,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.8,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.854,
+       "position_ci95_real_videos": [
+        0.811,
+        0.944
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.1,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": 0.0041,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.737,
+       "position_ci95_real_videos": [
+        0.66,
+        0.879
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.2,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.203,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.887,
+       "position_ci95_real_videos": [
+        0.726,
+        1.019
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.3,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5447,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 1.1,
+       "position_ci95_real_videos": [
+        1.028,
+        1.176
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.65,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.1361,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": 0.222,
+       "position_ci95_real_videos": [
+        0.019,
+        0.358
+       ],
+       "beats_floor_share": 0.676,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "delta_cos": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "lambdag": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      }
+     },
+     "lift": {
+      "longest_ngram": 5,
+      "example": "take a look ...",
+      "source": "aircAruvnKk",
+      "share_6grams": 0.0
+     }
+    },
+    {
+     "name": "fewshot3/3b1b",
+     "kind": "fewshot",
+     "words": 983,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.8,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.854,
+       "position_ci95_real_videos": [
+        0.811,
+        0.944
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.1,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": 0.0101,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.922,
+       "position_ci95_real_videos": [
+        0.832,
+        1.078
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.35,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.1408,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.64,
+       "position_ci95_real_videos": [
+        0.523,
+        0.735
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5539,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 1.046,
+       "position_ci95_real_videos": [
+        0.978,
+        1.11
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.55,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.1941,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": 0.713,
+       "position_ci95_real_videos": [
+        0.53,
+        1.12
+       ],
+       "beats_floor_share": 0.892,
+       "beats_ceiling_share": 0.3,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "delta_cos": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "lambdag": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      }
+     },
+     "lift": {
+      "longest_ngram": 6,
+      "example": "up by a ...",
+      "source": "rfG8ce4nNh0",
+      "share_6grams": 0.002
+     }
+    },
+    {
+     "name": "fewshot4/3b1b",
+     "kind": "fewshot",
+     "words": 975,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.77,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.817,
+       "position_ci95_real_videos": [
+        0.774,
+        0.903
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.1,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": 0.0078,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.849,
+       "position_ci95_real_videos": [
+        0.758,
+        0.994
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.25,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.2181,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.947,
+       "position_ci95_real_videos": [
+        0.775,
+        1.088
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.4,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5657,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 0.977,
+       "position_ci95_real_videos": [
+        0.905,
+        1.027
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.45,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.183,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": 0.619,
+       "position_ci95_real_videos": [
+        0.462,
+        0.971
+       ],
+       "beats_floor_share": 0.892,
+       "beats_ceiling_share": 0.25,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "delta_cos": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "lambdag": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      }
+     },
+     "lift": {
+      "longest_ngram": 5,
+      "example": "is the rate ...",
+      "source": "p_di4Zn4wz4",
+      "share_6grams": 0.0
+     }
+    },
+    {
+     "name": "fewshot5/3b1b",
+     "kind": "fewshot",
+     "words": 949,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.88,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.951,
+       "position_ci95_real_videos": [
+        0.91,
+        1.055
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.3,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": 0.014,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 1.042,
+       "position_ci95_real_videos": [
+        0.94,
+        1.219
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.55,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.2288,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.99,
+       "position_ci95_real_videos": [
+        0.81,
+        1.138
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.5,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5347,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 1.158,
+       "position_ci95_real_videos": [
+        1.077,
+        1.248
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.85,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.1401,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": 0.256,
+       "position_ci95_real_videos": [
+        0.059,
+        0.399
+       ],
+       "beats_floor_share": 0.73,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "delta_cos": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "lambdag": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      }
+     },
+     "lift": {
+      "longest_ngram": 5,
+      "example": "on top of ...",
+      "source": "KTzGBJPuJwM",
+      "share_6grams": 0.0
+     }
+    },
+    {
+     "name": "fewshot_equal1/3b1b",
+     "kind": "fewshot_equal",
+     "words": 912,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.47,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 0.451,
+       "position_ci95_real_videos": [
+        0.38,
+        0.503
+       ],
+       "beats_floor_share": 0.946,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": -0.0081,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 0.359,
+       "position_ci95_real_videos": [
+        0.293,
+        0.5
+       ],
+       "beats_floor_share": 0.919,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.0604,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.321,
+       "position_ci95_real_videos": [
+        0.236,
+        0.403
+       ],
+       "beats_floor_share": 0.892,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5922,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 0.822,
+       "position_ci95_real_videos": [
+        0.738,
+        0.872
+       ],
+       "beats_floor_share": 0.946,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.122,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": 0.103,
+       "position_ci95_real_videos": [
+        -0.166,
+        0.214
+       ],
+       "beats_floor_share": 0.595,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 3,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "delta_cos": {
+       "rank": 4,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "lambdag": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      }
+     },
+     "lift": {
+      "longest_ngram": 7,
+      "example": "in the back ...",
+      "source": "PFDu9oVAE-g",
+      "share_6grams": 0.0022
+     }
+    },
+    {
+     "name": "fewshot_equal2/3b1b",
+     "kind": "fewshot_equal",
+     "words": 977,
+     "anchor_words": 750,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 37,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.93,
+       "floor_median": 0.1,
+       "ceiling_median": 0.92,
+       "position": 1.012,
+       "position_ci95_real_videos": [
+        0.97,
+        1.123
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.5,
+       "validity": {
+        "auc": 0.95,
+        "ci95": [
+         0.927,
+         0.967
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.982,
+         "lecturer": 0.942
+        },
+        "at_words": 500
+       }
+      },
+      "imp_margin": {
+       "score": 0.0175,
+       "floor_median": -0.0198,
+       "ceiling_median": 0.0126,
+       "position": 1.151,
+       "position_ci95_real_videos": [
+        1.032,
+        1.347
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.75,
+       "validity": {
+        "auc": 0.943,
+        "ci95": [
+         0.916,
+         0.966
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.975,
+         "lecturer": 0.924
+        },
+        "at_words": 500
+       }
+      },
+      "delta_cos": {
+       "score": 0.1703,
+       "floor_median": -0.0203,
+       "ceiling_median": 0.2314,
+       "position": 0.757,
+       "position_ci95_real_videos": [
+        0.62,
+        0.867
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.15,
+       "validity": {
+        "auc": 0.936,
+        "ci95": [
+         0.9,
+         0.964
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.972,
+         "lecturer": 0.939
+        },
+        "at_words": 500
+       }
+      },
+      "delta_burrows": {
+       "score": -0.525,
+       "floor_median": -0.7325,
+       "ceiling_median": -0.5617,
+       "position": 1.215,
+       "position_ci95_real_videos": [
+        1.127,
+        1.318
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.9,
+       "validity": {
+        "auc": 0.788,
+        "ci95": [
+         0.754,
+         0.819
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.871,
+         "lecturer": 0.549
+        },
+        "at_words": 500
+       }
+      },
+      "lambdag": {
+       "score": 0.1963,
+       "floor_median": 0.1098,
+       "ceiling_median": 0.228,
+       "position": 0.732,
+       "position_ci95_real_videos": [
+        0.543,
+        1.15
+       ],
+       "beats_floor_share": 0.892,
+       "beats_ceiling_share": 0.3,
+       "validity": {
+        "auc": 0.948,
+        "ci95": [
+         0.92,
+         0.971
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.933,
+         "lecturer": 0.871
+        },
+        "at_words": 500
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "delta_cos": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "lambdag": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      }
+     },
+     "lift": {
+      "longest_ngram": 9,
+      "example": "and my goal ...",
+      "source": "WUvTyaaNkzM",
+      "share_6grams": 0.0051
+     }
+    },
+    {
+     "name": "fewshot_equal3/3b1b",
+     "kind": "fewshot_equal",
+     "words": 1043,
+     "anchor_words": 1000,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 36,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.83,
+       "floor_median": 0.09,
+       "ceiling_median": 0.94,
+       "position": 0.871,
+       "position_ci95_real_videos": [
+        0.822,
+        0.901
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.1,
+       "validity": {
+        "auc": 0.975,
+        "ci95": [
+         0.963,
+         0.986
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.996,
+         "lecturer": 0.977
+        },
+        "at_words": 1000
+       }
+      },
+      "imp_margin": {
+       "score": 0.0075,
+       "floor_median": -0.0228,
+       "ceiling_median": 0.016,
+       "position": 0.78,
+       "position_ci95_real_videos": [
+        0.656,
+        0.875
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.968,
+        "ci95": [
+         0.95,
+         0.985
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.996,
+         "lecturer": 0.947
+        },
+        "at_words": 1000
+       }
+      },
+      "delta_cos": {
+       "score": 0.116,
+       "floor_median": -0.0252,
+       "ceiling_median": 0.2739,
+       "position": 0.472,
+       "position_ci95_real_videos": [
+        0.409,
+        0.549
+       ],
+       "beats_floor_share": 0.972,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.947,
+        "ci95": [
+         0.922,
+         0.968
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.976,
+         "lecturer": 0.937
+        },
+        "at_words": 1000
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5492,
+       "floor_median": -0.6982,
+       "ceiling_median": -0.5109,
+       "position": 0.795,
+       "position_ci95_real_videos": [
+        0.732,
+        0.851
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.844,
+        "ci95": [
+         0.807,
+         0.882
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.938,
+         "lecturer": 0.531
+        },
+        "at_words": 1000
+       }
+      },
+      "lambdag": {
+       "score": 0.111,
+       "floor_median": 0.1132,
+       "ceiling_median": 0.2405,
+       "position": -0.017,
+       "position_ci95_real_videos": [
+        -0.319,
+        0.078
+       ],
+       "beats_floor_share": 0.472,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.963,
+        "ci95": [
+         0.94,
+         0.984
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.968,
+         "lecturer": 0.907
+        },
+        "at_words": 1000
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "delta_cos": {
+       "rank": 2,
+       "of": 18,
+       "target_is_nearest": false
+      },
+      "lambdag": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      }
+     },
+     "lift": {
+      "longest_ngram": 9,
+      "example": "so let's step ...",
+      "source": "spUNpyF58BY",
+      "share_6grams": 0.0058
+     }
+    },
+    {
+     "name": "fewshot_equal4/3b1b",
+     "kind": "fewshot_equal",
+     "words": 1011,
+     "anchor_words": 1000,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 36,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.92,
+       "floor_median": 0.09,
+       "ceiling_median": 0.94,
+       "position": 0.976,
+       "position_ci95_real_videos": [
+        0.922,
+        1.012
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.25,
+       "validity": {
+        "auc": 0.975,
+        "ci95": [
+         0.963,
+         0.986
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.996,
+         "lecturer": 0.977
+        },
+        "at_words": 1000
+       }
+      },
+      "imp_margin": {
+       "score": 0.0157,
+       "floor_median": -0.0228,
+       "ceiling_median": 0.016,
+       "position": 0.992,
+       "position_ci95_real_videos": [
+        0.839,
+        1.107
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.5,
+       "validity": {
+        "auc": 0.968,
+        "ci95": [
+         0.95,
+         0.985
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.996,
+         "lecturer": 0.947
+        },
+        "at_words": 1000
+       }
+      },
+      "delta_cos": {
+       "score": 0.149,
+       "floor_median": -0.0252,
+       "ceiling_median": 0.2739,
+       "position": 0.582,
+       "position_ci95_real_videos": [
+        0.51,
+        0.65
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.947,
+        "ci95": [
+         0.922,
+         0.968
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.976,
+         "lecturer": 0.937
+        },
+        "at_words": 1000
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5773,
+       "floor_median": -0.6982,
+       "ceiling_median": -0.5109,
+       "position": 0.646,
+       "position_ci95_real_videos": [
+        0.557,
+        0.699
+       ],
+       "beats_floor_share": 0.972,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.844,
+        "ci95": [
+         0.807,
+         0.882
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.938,
+         "lecturer": 0.531
+        },
+        "at_words": 1000
+       }
+      },
+      "lambdag": {
+       "score": 0.1976,
+       "floor_median": 0.1132,
+       "ceiling_median": 0.2405,
+       "position": 0.663,
+       "position_ci95_real_videos": [
+        0.544,
+        0.757
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.2,
+       "validity": {
+        "auc": 0.963,
+        "ci95": [
+         0.94,
+         0.984
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.968,
+         "lecturer": 0.907
+        },
+        "at_words": 1000
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "delta_cos": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "lambdag": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      }
+     },
+     "lift": {
+      "longest_ngram": 15,
+      "example": "but if you ...",
+      "source": "WUvTyaaNkzM",
+      "share_6grams": 0.0119
+     }
+    },
+    {
+     "name": "fewshot_equal5/3b1b",
+     "kind": "fewshot_equal",
+     "words": 1006,
+     "anchor_words": 1000,
+     "n_ceiling_windows": 20,
+     "n_ceiling_videos": 10,
+     "n_floor_windows": 36,
+     "n_floor_educators": 8,
+     "n_impostors": 17,
+     "leaky": false,
+     "verifiers": {
+      "imp": {
+       "score": 0.81,
+       "floor_median": 0.09,
+       "ceiling_median": 0.94,
+       "position": 0.847,
+       "position_ci95_real_videos": [
+        0.8,
+        0.877
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.1,
+       "validity": {
+        "auc": 0.975,
+        "ci95": [
+         0.963,
+         0.986
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.996,
+         "lecturer": 0.977
+        },
+        "at_words": 1000
+       }
+      },
+      "imp_margin": {
+       "score": 0.0056,
+       "floor_median": -0.0228,
+       "ceiling_median": 0.016,
+       "position": 0.733,
+       "position_ci95_real_videos": [
+        0.614,
+        0.825
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.968,
+        "ci95": [
+         0.95,
+         0.985
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.996,
+         "lecturer": 0.947
+        },
+        "at_words": 1000
+       }
+      },
+      "delta_cos": {
+       "score": 0.1696,
+       "floor_median": -0.0252,
+       "ceiling_median": 0.2739,
+       "position": 0.651,
+       "position_ci95_real_videos": [
+        0.573,
+        0.716
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.947,
+        "ci95": [
+         0.922,
+         0.968
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.976,
+         "lecturer": 0.937
+        },
+        "at_words": 1000
+       }
+      },
+      "delta_burrows": {
+       "score": -0.5541,
+       "floor_median": -0.6982,
+       "ceiling_median": -0.5109,
+       "position": 0.769,
+       "position_ci95_real_videos": [
+        0.701,
+        0.823
+       ],
+       "beats_floor_share": 1.0,
+       "beats_ceiling_share": 0.0,
+       "validity": {
+        "auc": 0.844,
+        "ci95": [
+         0.807,
+         0.882
+        ],
+        "keep": false,
+        "auc_by_teacher": {
+         "3b1b": 0.938,
+         "lecturer": 0.531
+        },
+        "at_words": 1000
+       }
+      },
+      "lambdag": {
+       "score": 0.1484,
+       "floor_median": 0.1132,
+       "ceiling_median": 0.2405,
+       "position": 0.277,
+       "position_ci95_real_videos": [
+        0.066,
+        0.376
+       ],
+       "beats_floor_share": 0.778,
+       "beats_ceiling_share": 0.05,
+       "validity": {
+        "auc": 0.963,
+        "ci95": [
+         0.94,
+         0.984
+        ],
+        "keep": true,
+        "auc_by_teacher": {
+         "3b1b": 0.968,
+         "lecturer": 0.907
+        },
+        "at_words": 1000
+       }
+      }
+     },
+     "nearest": {
+      "imp": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "delta_cos": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      },
+      "lambdag": {
+       "rank": 1,
+       "of": 18,
+       "target_is_nearest": true
+      }
+     },
+     "lift": {
+      "longest_ngram": 8,
+      "example": "to zoom in ...",
+      "source": "aircAruvnKk",
+      "share_6grams": 0.006
+     }
+    }
+   ],
+   "groups": {
+    "script": {
+     "n_scripts": 2,
+     "position_mean": {
+      "imp": 0.585,
+      "imp_margin": 0.473,
+      "delta_cos": 0.521,
+      "delta_burrows": 0.839,
+      "lambdag": -0.074
+     },
+     "position_ci95_by_script": {
+      "imp": null,
+      "imp_margin": null,
+      "delta_cos": null,
+      "delta_burrows": null,
+      "lambdag": null
+     },
+     "target_is_nearest_share": {
+      "imp": 0.0,
+      "delta_cos": 0.0,
+      "lambdag": 0.0
+     },
+     "note": "fewer than 3 scripts: no interval by script is given (it would be false precision)"
+    },
+    "unstyled": {
+     "n_scripts": 5,
+     "position_mean": {
+      "imp": 0.193,
+      "imp_margin": 0.2,
+      "delta_cos": 0.544,
+      "delta_burrows": 0.749,
+      "lambdag": -0.008
+     },
+     "position_ci95_by_script": {
+      "imp": [
+       0.076,
+       0.31
+      ],
+      "imp_margin": [
+       0.106,
+       0.289
+      ],
+      "delta_cos": [
+       0.477,
+       0.619
+      ],
+      "delta_burrows": [
+       0.609,
+       0.955
+      ],
+      "lambdag": [
+       -0.216,
+       0.178
+      ]
+     },
+     "target_is_nearest_share": {
+      "imp": 0.0,
+      "delta_cos": 0.0,
+      "lambdag": 0.0
+     }
+    },
+    "fewshot": {
+     "n_scripts": 5,
+     "position_mean": {
+      "imp": 0.873,
+      "imp_margin": 0.884,
+      "delta_cos": 0.844,
+      "delta_burrows": 1.067,
+      "lambdag": 0.405
+     },
+     "position_ci95_by_script": {
+      "imp": [
+       0.839,
+       0.914
+      ],
+      "imp_margin": [
+       0.801,
+       0.973
+      ],
+      "delta_cos": [
+       0.724,
+       0.952
+      ],
+      "delta_burrows": [
+       1.015,
+       1.123
+      ],
+      "lambdag": [
+       0.228,
+       0.595
+      ]
+     },
+     "target_is_nearest_share": {
+      "imp": 1.0,
+      "delta_cos": 1.0,
+      "lambdag": 1.0
+     }
+    },
+    "fewshot_equal": {
+     "n_scripts": 5,
+     "position_mean": {
+      "imp": 0.831,
+      "imp_margin": 0.803,
+      "delta_cos": 0.557,
+      "delta_burrows": 0.849,
+      "lambdag": 0.352
+     },
+     "position_ci95_by_script": {
+      "imp": [
+       0.619,
+       0.969
+      ],
+      "imp_margin": [
+       0.527,
+       1.013
+      ],
+      "delta_cos": [
+       0.417,
+       0.68
+      ],
+      "delta_burrows": [
+       0.716,
+       1.047
+      ],
+      "lambdag": [
+       0.101,
+       0.6
+      ]
+     },
+     "target_is_nearest_share": {
+      "imp": 0.8,
+      "delta_cos": 0.6,
+      "lambdag": 1.0
+     }
+    }
+   },
+   "real_text": {
+    "750": {
+     "n_ceiling_windows": 20,
+     "n_floor_windows": 37,
+     "target_is_nearest_share": {
+      "imp": 1.0,
+      "delta_cos": 0.8,
+      "lambdag": 0.9
+     },
+     "ceiling_vs_floor_auc": {
+      "imp": 0.999,
+      "imp_margin": 0.995,
+      "delta_cos": 1.0,
+      "delta_burrows": 0.997,
+      "lambdag": 0.927
+     },
+     "ceiling_position_p10_p90": {
+      "imp": [
+       0.855,
+       1.085
+      ],
+      "imp_margin": [
+       0.672,
+       1.3
+      ],
+      "delta_cos": [
+       0.749,
+       1.292
+      ],
+      "delta_burrows": [
+       0.887,
+       1.216
+      ],
+      "lambdag": [
+       0.382,
+       1.877
+      ]
+     }
+    },
+    "1000": {
+     "n_ceiling_windows": 20,
+     "n_floor_windows": 36,
+     "target_is_nearest_share": {
+      "imp": 1.0,
+      "delta_cos": 0.9,
+      "lambdag": 0.95
+     },
+     "ceiling_vs_floor_auc": {
+      "imp": 1.0,
+      "imp_margin": 1.0,
+      "delta_cos": 1.0,
+      "delta_burrows": 1.0,
+      "lambdag": 0.963
+     },
+     "ceiling_position_p10_p90": {
+      "imp": [
+       0.909,
+       1.071
+      ],
+      "imp_margin": [
+       0.843,
+       1.276
+      ],
+      "delta_cos": [
+       0.804,
+       1.187
+      ],
+      "delta_burrows": [
+       0.904,
+       1.176
+      ],
+      "lambdag": [
+       0.51,
+       1.607
+      ]
+     }
+    },
+    "1500": {
+     "n_ceiling_windows": 20,
+     "n_floor_windows": 34,
+     "target_is_nearest_share": {
+      "imp": 1.0,
+      "delta_cos": 0.95,
+      "lambdag": 1.0
+     },
+     "ceiling_vs_floor_auc": {
+      "imp": 0.999,
+      "imp_margin": 0.999,
+      "delta_cos": 1.0,
+      "delta_burrows": 1.0,
+      "lambdag": 0.971
+     },
+     "ceiling_position_p10_p90": {
+      "imp": [
+       0.908,
+       1.034
+      ],
+      "imp_margin": [
+       0.753,
+       1.316
+      ],
+      "delta_cos": [
+       0.782,
+       1.169
+      ],
+      "delta_burrows": [
+       0.793,
+       1.11
+      ],
+      "lambdag": [
+       0.638,
+       1.523
+      ]
+     }
+    }
+   },
+   "discriminator": {
+    "real_vs_generated": {
+     "auc": 0.999,
+     "ci95": null,
+     "n_pos_clusters": 2,
+     "n_neg_clusters": 24,
+     "n_pos_chunks": 12,
+     "n_neg_chunks": 288,
+     "chunk_words": 150,
+     "folds": 2
+    },
+    "control_real_vs_real_same_teacher": {
+     "auc": 0.501,
+     "ci95": [
+      0.394,
+      0.617
+     ],
+     "n_pos_clusters": 12,
+     "n_neg_clusters": 12,
+     "n_pos_chunks": 144,
+     "n_neg_chunks": 144,
+     "chunk_words": 150,
+     "folds": 5
+    },
+    "control_real_vs_real_other_educators": {
+     "auc": 0.928,
+     "ci95": [
+      0.851,
+      0.986
+     ],
+     "n_pos_clusters": 12,
+     "n_neg_clusters": 24,
+     "n_pos_chunks": 129,
+     "n_neg_chunks": 288,
+     "chunk_words": 150,
+     "folds": 5
+    },
+    "real_vs_unstyled": {
+     "auc": 1.0,
+     "ci95": [
+      1.0,
+      1.0
+     ],
+     "n_pos_clusters": 5,
+     "n_neg_clusters": 24,
+     "n_pos_chunks": 30,
+     "n_neg_chunks": 288,
+     "chunk_words": 150,
+     "folds": 5
+    },
+    "real_vs_fewshot": {
+     "auc": 1.0,
+     "ci95": [
+      1.0,
+      1.0
+     ],
+     "n_pos_clusters": 5,
+     "n_neg_clusters": 24,
+     "n_pos_chunks": 30,
+     "n_neg_chunks": 288,
+     "chunk_words": 150,
+     "folds": 5
+    },
+    "real_vs_fewshot_equal": {
+     "auc": 1.0,
+     "ci95": [
+      0.999,
+      1.0
+     ],
+     "n_pos_clusters": 5,
+     "n_neg_clusters": 24,
+     "n_pos_chunks": 30,
+     "n_neg_chunks": 288,
+     "chunk_words": 150,
+     "folds": 5
+    }
+   },
+   "lift_baseline": {
+    "real_same_teacher_other_videos": [
+     {
+      "video": "WUvTyaaNkzM",
+      "longest_ngram": 9,
+      "example": "the sum of ...",
+      "source": "rfG8ce4nNh0",
+      "share_6grams": 0.0089
+     },
+     {
+      "video": "aircAruvnKk",
+      "longest_ngram": 10,
+      "example": "and the image ...",
+      "source": "IHZwWFHWa-w",
+      "share_6grams": 0.0089
+     },
+     {
+      "video": "spUNpyF58BY",
+      "longest_ngram": 9,
+      "example": "the sum of ...",
+      "source": "KTzGBJPuJwM",
+      "share_6grams": 0.0081
+     },
+     {
+      "video": "9vKqVkMQHKk",
+      "longest_ngram": 7,
+      "example": "change in the ...",
+      "source": "S0_qX4VJhMQ",
+      "share_6grams": 0.0068
+     },
+     {
+      "video": "S0_qX4VJhMQ",
+      "longest_ngram": 8,
+      "example": "as the slope ...",
+      "source": "9vKqVkMQHKk",
+      "share_6grams": 0.0065
+     },
+     {
+      "video": "rfG8ce4nNh0",
+      "longest_ngram": 9,
+      "example": "the sum of ...",
+      "source": "WUvTyaaNkzM",
+      "share_6grams": 0.0089
+     },
+     {
+      "video": "PFDu9oVAE-g",
+      "longest_ngram": 6,
+      "example": "of course there's ...",
+      "source": "9vKqVkMQHKk",
+      "share_6grams": 0.0035
+     },
+     {
+      "video": "TgKwz5Ikpc8",
+      "longest_ngram": 7,
+      "example": "to spend the ...",
+      "source": "rfG8ce4nNh0",
+      "share_6grams": 0.0022
+     }
+    ],
+    "real_other_educators": [
+     {
+      "video": "N2PpRnFqnqY",
+      "longest_ngram": 7,
+      "example": "you might see ...",
+      "source": "p_di4Zn4wz4",
+      "share_6grams": 0.0033
+     },
+     {
+      "video": "ANyVpMS3HL4",
+      "longest_ngram": 6,
+      "example": "what we want ...",
+      "source": "rfG8ce4nNh0",
+      "share_6grams": 0.0006
+     },
+     {
+      "video": "Qm_OS-8COwU",
+      "longest_ngram": 5,
+      "example": "let me show ...",
+      "source": "aircAruvnKk",
+      "share_6grams": 0.0
+     },
+     {
+      "video": "9G0w61pZPig",
+      "longest_ngram": 7,
+      "example": "this is the ...",
+      "source": "S0_qX4VJhMQ",
+      "share_6grams": 0.002
+     },
+     {
+      "video": "-dhHrg-KbJ0",
+      "longest_ngram": 6,
+      "example": "going to be ...",
+      "source": "spUNpyF58BY",
+      "share_6grams": 0.0006
+     },
+     {
+      "video": "HeQX2HjkcNo",
+      "longest_ngram": 5,
+      "example": "number between zero ...",
+      "source": "aircAruvnKk",
+      "share_6grams": 0.0
+     },
+     {
+      "video": "YNstP0ESndU",
+      "longest_ngram": 6,
+      "example": "in this case ...",
+      "source": "IaSGqQa5O-M",
+      "share_6grams": 0.0006
+     },
+     {
+      "video": "0oc49DyA3hU",
+      "longest_ngram": 5,
+      "example": "could have just ...",
+      "source": "WUvTyaaNkzM",
+      "share_6grams": 0.0
+     }
+    ]
+   },
+   "judge": {
+    "note": "skipped (--no-llm or --no-judge)"
+   }
+  }
+ },
+ "llm_calls_this_run": {
+  "cached": 15,
+  "api": 0
+ },
+ "spend_total_usd_all_runs": {
+  "total_usd": 0.9952,
+  "by_model": {
+   "claude-haiku-5-5": {
+    "calls": 1,
+    "in": 1764,
+    "out": 1866,
+    "usd": 0.00111
+   },
+   "gemini-3.6-flash": {
+    "calls": 16,
+    "in": 18817,
+    "out": 4880,
+    "usd": 0.03243
+   },
+   "claude-sonnet-5-5": {
+    "calls": 34,
+    "in": 43251,
+    "out": 68115,
+    "usd": 0.76766
+   },
+   "gemini-3.5-flash-lite": {
+    "calls": 354,
+    "in": 454150,
+    "out": 23089,
+    "usd": 0.19399
+   }
+  }
+ }
+}

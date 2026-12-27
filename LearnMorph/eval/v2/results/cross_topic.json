@@ -1,0 +1,794 @@
+{
+ "corpus": {
+  "manifest": "data/manifest.json",
+  "manifest_sha1": "08552d70b07387c9d5bb6e5e4fbfaba269051826",
+  "n_videos": 108,
+  "provisional_fixture": false,
+  "missing_files": [],
+  "educators": {
+   "3b1b": {
+    "videos": 24,
+    "words": 93986,
+    "splits": {
+     "train": 17,
+     "frozen": 4,
+     "dev": 3
+    }
+   },
+   "lecturer": {
+    "videos": 40,
+    "words": 107955,
+    "splits": {
+     "train": 30,
+     "frozen": 6,
+     "dev": 4
+    }
+   },
+   "mathologer": {
+    "videos": 3,
+    "words": 8501,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "reducible": {
+    "videos": 2,
+    "words": 9419,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "veritasium": {
+    "videos": 2,
+    "words": 8023,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "vsauce": {
+    "videos": 2,
+    "words": 6704,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "cgp_grey": {
+    "videos": 3,
+    "words": 6946,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "organic_chemistry_tutor": {
+    "videos": 2,
+    "words": 5772,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "professor_dave": {
+    "videos": 5,
+    "words": 6657,
+    "splits": {
+     "distractor": 5
+    }
+   },
+   "bozeman_science": {
+    "videos": 4,
+    "words": 9695,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "tyler_dewitt": {
+    "videos": 5,
+    "words": 8685,
+    "splits": {
+     "distractor": 5
+    }
+   },
+   "statquest": {
+    "videos": 3,
+    "words": 7109,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "john_green": {
+    "videos": 4,
+    "words": 9829,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "jacob_clifford": {
+    "videos": 2,
+    "words": 9588,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "gilbert_strang": {
+    "videos": 1,
+    "words": 5186,
+    "splits": {
+     "distractor": 1
+    }
+   },
+   "walter_lewin": {
+    "videos": 1,
+    "words": 6072,
+    "splits": {
+     "distractor": 1
+    }
+   },
+   "eddie_woo": {
+    "videos": 4,
+    "words": 8526,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "ben_eater": {
+    "videos": 1,
+    "words": 11213,
+    "splits": {
+     "distractor": 1
+    }
+   }
+  }
+ },
+ "tests": {
+  "3b1b: reference maths, queries non-maths": {
+   "500": {
+    "imp": {
+     "auc": 0.978,
+     "ci95": [
+      0.943,
+      0.998
+     ],
+     "n_same": 22,
+     "n_diff": 92,
+     "n_videos": 57,
+     "keep": true,
+     "own_teacher_nearest": 0.773,
+     "n_rank": 22
+    },
+    "imp_margin": {
+     "auc": 0.958,
+     "ci95": [
+      0.908,
+      0.996
+     ],
+     "n_same": 22,
+     "n_diff": 92,
+     "n_videos": 57,
+     "keep": true
+    },
+    "delta_cos": {
+     "auc": 0.967,
+     "ci95": [
+      0.919,
+      0.997
+     ],
+     "n_same": 22,
+     "n_diff": 92,
+     "n_videos": 57,
+     "keep": true,
+     "own_teacher_nearest": 0.773,
+     "n_rank": 22
+    },
+    "delta_burrows": {
+     "auc": 0.886,
+     "ci95": [
+      0.808,
+      0.952
+     ],
+     "n_same": 22,
+     "n_diff": 92,
+     "n_videos": 57,
+     "keep": true
+    },
+    "lambdag": {
+     "auc": 0.9,
+     "ci95": [
+      0.81,
+      0.966
+     ],
+     "n_same": 22,
+     "n_diff": 92,
+     "n_videos": 57,
+     "keep": true,
+     "own_teacher_nearest": 0.636,
+     "n_rank": 22
+    }
+   },
+   "1000": {
+    "imp": {
+     "auc": 0.994,
+     "ci95": [
+      0.982,
+      1.0
+     ],
+     "n_same": 22,
+     "n_diff": 78,
+     "n_videos": 57,
+     "keep": true,
+     "own_teacher_nearest": 1.0,
+     "n_rank": 22
+    },
+    "imp_margin": {
+     "auc": 0.996,
+     "ci95": [
+      0.986,
+      1.0
+     ],
+     "n_same": 22,
+     "n_diff": 78,
+     "n_videos": 57,
+     "keep": true
+    },
+    "delta_cos": {
+     "auc": 0.977,
+     "ci95": [
+      0.946,
+      0.998
+     ],
+     "n_same": 22,
+     "n_diff": 78,
+     "n_videos": 57,
+     "keep": true,
+     "own_teacher_nearest": 0.818,
+     "n_rank": 22
+    },
+    "delta_burrows": {
+     "auc": 0.957,
+     "ci95": [
+      0.911,
+      0.989
+     ],
+     "n_same": 22,
+     "n_diff": 78,
+     "n_videos": 57,
+     "keep": true
+    },
+    "lambdag": {
+     "auc": 0.944,
+     "ci95": [
+      0.885,
+      0.984
+     ],
+     "n_same": 22,
+     "n_diff": 78,
+     "n_videos": 57,
+     "keep": true,
+     "own_teacher_nearest": 0.727,
+     "n_rank": 22
+    }
+   }
+  },
+  "3b1b: reference non-maths, queries maths": {
+   "500": {
+    "imp": {
+     "auc": 0.978,
+     "ci95": [
+      0.946,
+      1.0
+     ],
+     "n_same": 24,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": true,
+     "own_teacher_nearest": 0.792,
+     "n_rank": 24
+    },
+    "imp_margin": {
+     "auc": 0.97,
+     "ci95": [
+      0.93,
+      1.0
+     ],
+     "n_same": 24,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": true
+    },
+    "delta_cos": {
+     "auc": 0.992,
+     "ci95": [
+      0.976,
+      1.0
+     ],
+     "n_same": 24,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": true,
+     "own_teacher_nearest": 0.75,
+     "n_rank": 24
+    },
+    "delta_burrows": {
+     "auc": 0.96,
+     "ci95": [
+      0.921,
+      0.989
+     ],
+     "n_same": 24,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": true
+    },
+    "lambdag": {
+     "auc": 0.966,
+     "ci95": [
+      0.931,
+      0.994
+     ],
+     "n_same": 24,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": true,
+     "own_teacher_nearest": 0.917,
+     "n_rank": 24
+    }
+   },
+   "1000": {
+    "imp": {
+     "auc": 0.99,
+     "ci95": [
+      0.969,
+      1.0
+     ],
+     "n_same": 24,
+     "n_diff": 78,
+     "n_videos": 58,
+     "keep": true,
+     "own_teacher_nearest": 0.958,
+     "n_rank": 24
+    },
+    "imp_margin": {
+     "auc": 0.994,
+     "ci95": [
+      0.983,
+      1.0
+     ],
+     "n_same": 24,
+     "n_diff": 78,
+     "n_videos": 58,
+     "keep": true
+    },
+    "delta_cos": {
+     "auc": 0.989,
+     "ci95": [
+      0.967,
+      1.0
+     ],
+     "n_same": 24,
+     "n_diff": 78,
+     "n_videos": 58,
+     "keep": true,
+     "own_teacher_nearest": 0.75,
+     "n_rank": 24
+    },
+    "delta_burrows": {
+     "auc": 0.989,
+     "ci95": [
+      0.964,
+      1.0
+     ],
+     "n_same": 24,
+     "n_diff": 78,
+     "n_videos": 58,
+     "keep": true
+    },
+    "lambdag": {
+     "auc": 0.942,
+     "ci95": [
+      0.887,
+      0.982
+     ],
+     "n_same": 24,
+     "n_diff": 78,
+     "n_videos": 58,
+     "keep": true,
+     "own_teacher_nearest": 0.917,
+     "n_rank": 24
+    }
+   }
+  },
+  "lecturer: reference maths, queries non-maths": {
+   "500": {
+    "imp": {
+     "auc": 0.76,
+     "ci95": [
+      0.613,
+      0.893
+     ],
+     "n_same": 24,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": false,
+     "own_teacher_nearest": 0.25,
+     "n_rank": 24
+    },
+    "imp_margin": {
+     "auc": 0.828,
+     "ci95": [
+      0.724,
+      0.914
+     ],
+     "n_same": 24,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": true
+    },
+    "delta_cos": {
+     "auc": 0.724,
+     "ci95": [
+      0.604,
+      0.846
+     ],
+     "n_same": 24,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": false,
+     "own_teacher_nearest": 0.125,
+     "n_rank": 24
+    },
+    "delta_burrows": {
+     "auc": 0.527,
+     "ci95": [
+      0.382,
+      0.687
+     ],
+     "n_same": 24,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": false
+    },
+    "lambdag": {
+     "auc": 0.772,
+     "ci95": [
+      0.664,
+      0.898
+     ],
+     "n_same": 24,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": false,
+     "own_teacher_nearest": 0.333,
+     "n_rank": 24
+    }
+   },
+   "1000": {
+    "imp": {
+     "auc": 0.796,
+     "ci95": [
+      0.677,
+      0.915
+     ],
+     "n_same": 24,
+     "n_diff": 79,
+     "n_videos": 58,
+     "keep": false,
+     "own_teacher_nearest": 0.125,
+     "n_rank": 24
+    },
+    "imp_margin": {
+     "auc": 0.815,
+     "ci95": [
+      0.707,
+      0.918
+     ],
+     "n_same": 24,
+     "n_diff": 79,
+     "n_videos": 58,
+     "keep": true
+    },
+    "delta_cos": {
+     "auc": 0.726,
+     "ci95": [
+      0.596,
+      0.853
+     ],
+     "n_same": 24,
+     "n_diff": 79,
+     "n_videos": 58,
+     "keep": false,
+     "own_teacher_nearest": 0.083,
+     "n_rank": 24
+    },
+    "delta_burrows": {
+     "auc": 0.527,
+     "ci95": [
+      0.382,
+      0.683
+     ],
+     "n_same": 24,
+     "n_diff": 79,
+     "n_videos": 58,
+     "keep": false
+    },
+    "lambdag": {
+     "auc": 0.809,
+     "ci95": [
+      0.69,
+      0.922
+     ],
+     "n_same": 24,
+     "n_diff": 79,
+     "n_videos": 58,
+     "keep": true,
+     "own_teacher_nearest": 0.375,
+     "n_rank": 24
+    }
+   }
+  },
+  "lecturer: reference non-maths, queries maths": {
+   "500": {
+    "imp": {
+     "auc": 0.736,
+     "ci95": [
+      0.601,
+      0.862
+     ],
+     "n_same": 23,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": false,
+     "own_teacher_nearest": 0.043,
+     "n_rank": 23
+    },
+    "imp_margin": {
+     "auc": 0.678,
+     "ci95": [
+      0.514,
+      0.834
+     ],
+     "n_same": 23,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": false
+    },
+    "delta_cos": {
+     "auc": 0.742,
+     "ci95": [
+      0.601,
+      0.878
+     ],
+     "n_same": 23,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": false,
+     "own_teacher_nearest": 0.043,
+     "n_rank": 23
+    },
+    "delta_burrows": {
+     "auc": 0.348,
+     "ci95": [
+      0.22,
+      0.482
+     ],
+     "n_same": 23,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": false
+    },
+    "lambdag": {
+     "auc": 0.954,
+     "ci95": [
+      0.886,
+      0.995
+     ],
+     "n_same": 23,
+     "n_diff": 92,
+     "n_videos": 58,
+     "keep": true,
+     "own_teacher_nearest": 0.13,
+     "n_rank": 23
+    }
+   },
+   "1000": {
+    "imp": {
+     "auc": 0.77,
+     "ci95": [
+      0.611,
+      0.898
+     ],
+     "n_same": 20,
+     "n_diff": 79,
+     "n_videos": 57,
+     "keep": false,
+     "own_teacher_nearest": 0.0,
+     "n_rank": 20
+    },
+    "imp_margin": {
+     "auc": 0.785,
+     "ci95": [
+      0.648,
+      0.904
+     ],
+     "n_same": 20,
+     "n_diff": 79,
+     "n_videos": 57,
+     "keep": false
+    },
+    "delta_cos": {
+     "auc": 0.726,
+     "ci95": [
+      0.595,
+      0.858
+     ],
+     "n_same": 20,
+     "n_diff": 79,
+     "n_videos": 57,
+     "keep": false,
+     "own_teacher_nearest": 0.0,
+     "n_rank": 20
+    },
+    "delta_burrows": {
+     "auc": 0.344,
+     "ci95": [
+      0.207,
+      0.501
+     ],
+     "n_same": 20,
+     "n_diff": 79,
+     "n_videos": 57,
+     "keep": false
+    },
+    "lambdag": {
+     "auc": 0.964,
+     "ci95": [
+      0.909,
+      0.997
+     ],
+     "n_same": 20,
+     "n_diff": 79,
+     "n_videos": 57,
+     "keep": true,
+     "own_teacher_nearest": 0.0,
+     "n_rank": 20
+    }
+   }
+  },
+  "maths educators only, all candidates": {
+   "500": {
+    "imp": {
+     "auc": 0.898,
+     "ci95": [
+      0.845,
+      0.938
+     ],
+     "n_same": 64,
+     "n_diff": 464,
+     "n_videos": 33,
+     "keep": true,
+     "own_teacher_nearest": 0.766,
+     "n_rank": 64
+    },
+    "imp_margin": {
+     "auc": 0.895,
+     "ci95": [
+      0.836,
+      0.938
+     ],
+     "n_same": 64,
+     "n_diff": 464,
+     "n_videos": 33,
+     "keep": true
+    },
+    "delta_cos": {
+     "auc": 0.923,
+     "ci95": [
+      0.871,
+      0.963
+     ],
+     "n_same": 64,
+     "n_diff": 464,
+     "n_videos": 33,
+     "keep": true,
+     "own_teacher_nearest": 0.75,
+     "n_rank": 64
+    },
+    "delta_burrows": {
+     "auc": 0.76,
+     "ci95": [
+      0.715,
+      0.815
+     ],
+     "n_same": 64,
+     "n_diff": 464,
+     "n_videos": 33,
+     "keep": false
+    },
+    "lambdag": {
+     "auc": 0.91,
+     "ci95": [
+      0.858,
+      0.95
+     ],
+     "n_same": 64,
+     "n_diff": 464,
+     "n_videos": 33,
+     "keep": true,
+     "own_teacher_nearest": 0.672,
+     "n_rank": 64
+    }
+   },
+   "1000": {
+    "imp": {
+     "auc": 0.933,
+     "ci95": [
+      0.899,
+      0.959
+     ],
+     "n_same": 59,
+     "n_diff": 429,
+     "n_videos": 33,
+     "keep": true,
+     "own_teacher_nearest": 0.881,
+     "n_rank": 59
+    },
+    "imp_margin": {
+     "auc": 0.936,
+     "ci95": [
+      0.899,
+      0.964
+     ],
+     "n_same": 59,
+     "n_diff": 429,
+     "n_videos": 33,
+     "keep": true
+    },
+    "delta_cos": {
+     "auc": 0.943,
+     "ci95": [
+      0.911,
+      0.968
+     ],
+     "n_same": 59,
+     "n_diff": 429,
+     "n_videos": 33,
+     "keep": true,
+     "own_teacher_nearest": 0.763,
+     "n_rank": 59
+    },
+    "delta_burrows": {
+     "auc": 0.824,
+     "ci95": [
+      0.774,
+      0.881
+     ],
+     "n_same": 59,
+     "n_diff": 429,
+     "n_videos": 33,
+     "keep": true
+    },
+    "lambdag": {
+     "auc": 0.936,
+     "ci95": [
+      0.897,
+      0.967
+     ],
+     "n_same": 59,
+     "n_diff": 429,
+     "n_videos": 33,
+     "keep": true,
+     "own_teacher_nearest": 0.814,
+     "n_rank": 59
+    }
+   }
+  }
+ },
+ "maths_educators": [
+  "3b1b",
+  "eddie_woo",
+  "gilbert_strang",
+  "lecturer",
+  "mathologer",
+  "organic_chemistry_tutor",
+  "statquest",
+  "veritasium",
+  "vsauce"
+ ]
+}

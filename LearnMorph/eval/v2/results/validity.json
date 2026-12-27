@@ -1,0 +1,908 @@
+{
+ "corpus": {
+  "manifest": "data/manifest.json",
+  "manifest_sha1": "08552d70b07387c9d5bb6e5e4fbfaba269051826",
+  "n_videos": 108,
+  "provisional_fixture": false,
+  "missing_files": [],
+  "educators": {
+   "3b1b": {
+    "videos": 24,
+    "words": 93986,
+    "splits": {
+     "train": 17,
+     "frozen": 4,
+     "dev": 3
+    }
+   },
+   "lecturer": {
+    "videos": 40,
+    "words": 107955,
+    "splits": {
+     "train": 30,
+     "frozen": 6,
+     "dev": 4
+    }
+   },
+   "mathologer": {
+    "videos": 3,
+    "words": 8501,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "reducible": {
+    "videos": 2,
+    "words": 9419,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "veritasium": {
+    "videos": 2,
+    "words": 8023,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "vsauce": {
+    "videos": 2,
+    "words": 6704,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "cgp_grey": {
+    "videos": 3,
+    "words": 6946,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "organic_chemistry_tutor": {
+    "videos": 2,
+    "words": 5772,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "professor_dave": {
+    "videos": 5,
+    "words": 6657,
+    "splits": {
+     "distractor": 5
+    }
+   },
+   "bozeman_science": {
+    "videos": 4,
+    "words": 9695,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "tyler_dewitt": {
+    "videos": 5,
+    "words": 8685,
+    "splits": {
+     "distractor": 5
+    }
+   },
+   "statquest": {
+    "videos": 3,
+    "words": 7109,
+    "splits": {
+     "distractor": 3
+    }
+   },
+   "john_green": {
+    "videos": 4,
+    "words": 9829,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "jacob_clifford": {
+    "videos": 2,
+    "words": 9588,
+    "splits": {
+     "distractor": 2
+    }
+   },
+   "gilbert_strang": {
+    "videos": 1,
+    "words": 5186,
+    "splits": {
+     "distractor": 1
+    }
+   },
+   "walter_lewin": {
+    "videos": 1,
+    "words": 6072,
+    "splits": {
+     "distractor": 1
+    }
+   },
+   "eddie_woo": {
+    "videos": 4,
+    "words": 8526,
+    "splits": {
+     "distractor": 4
+    }
+   },
+   "ben_eater": {
+    "videos": 1,
+    "words": 11213,
+    "splits": {
+     "distractor": 1
+    }
+   }
+  }
+ },
+ "ref_words": 2684,
+ "candidates": [
+  "3b1b",
+  "bozeman_science",
+  "cgp_grey",
+  "eddie_woo",
+  "jacob_clifford",
+  "john_green",
+  "lecturer",
+  "mathologer",
+  "organic_chemistry_tutor",
+  "professor_dave",
+  "reducible",
+  "statquest",
+  "tyler_dewitt",
+  "veritasium",
+  "vsauce"
+ ],
+ "n_educators": 18,
+ "keep_auc": 0.8,
+ "by_length": {
+  "250": {
+   "imp": {
+    "auc": 0.88,
+    "ci95": [
+     0.838,
+     0.913
+    ],
+    "n_same": 114,
+    "n_diff": 1686,
+    "n_videos": 60,
+    "keep": true,
+    "own_teacher_nearest": 0.509,
+    "n_rank": 114,
+    "auc_by_teacher": {
+     "3b1b": 0.975,
+     "lecturer": 0.882
+    }
+   },
+   "imp_margin": {
+    "auc": 0.864,
+    "ci95": [
+     0.815,
+     0.903
+    ],
+    "n_same": 114,
+    "n_diff": 1686,
+    "n_videos": 60,
+    "keep": true,
+    "auc_by_teacher": {
+     "3b1b": 0.943,
+     "lecturer": 0.838
+    }
+   },
+   "delta_cos": {
+    "auc": 0.898,
+    "ci95": [
+     0.85,
+     0.931
+    ],
+    "n_same": 114,
+    "n_diff": 1686,
+    "n_videos": 60,
+    "keep": true,
+    "own_teacher_nearest": 0.579,
+    "n_rank": 114,
+    "auc_by_teacher": {
+     "3b1b": 0.956,
+     "lecturer": 0.917
+    }
+   },
+   "delta_burrows": {
+    "auc": 0.712,
+    "ci95": [
+     0.677,
+     0.746
+    ],
+    "n_same": 114,
+    "n_diff": 1686,
+    "n_videos": 60,
+    "keep": false,
+    "auc_by_teacher": {
+     "3b1b": 0.791,
+     "lecturer": 0.485
+    }
+   },
+   "lambdag": {
+    "auc": 0.916,
+    "ci95": [
+     0.884,
+     0.943
+    ],
+    "n_same": 114,
+    "n_diff": 1686,
+    "n_videos": 60,
+    "keep": true,
+    "own_teacher_nearest": 0.658,
+    "n_rank": 114,
+    "auc_by_teacher": {
+     "3b1b": 0.905,
+     "lecturer": 0.848
+    }
+   }
+  },
+  "500": {
+   "imp": {
+    "auc": 0.95,
+    "ci95": [
+     0.927,
+     0.967
+    ],
+    "n_same": 113,
+    "n_diff": 1672,
+    "n_videos": 60,
+    "keep": true,
+    "own_teacher_nearest": 0.743,
+    "n_rank": 113,
+    "auc_by_teacher": {
+     "3b1b": 0.982,
+     "lecturer": 0.942
+    }
+   },
+   "imp_margin": {
+    "auc": 0.943,
+    "ci95": [
+     0.916,
+     0.966
+    ],
+    "n_same": 113,
+    "n_diff": 1672,
+    "n_videos": 60,
+    "keep": true,
+    "auc_by_teacher": {
+     "3b1b": 0.975,
+     "lecturer": 0.924
+    }
+   },
+   "delta_cos": {
+    "auc": 0.936,
+    "ci95": [
+     0.9,
+     0.964
+    ],
+    "n_same": 113,
+    "n_diff": 1672,
+    "n_videos": 60,
+    "keep": true,
+    "own_teacher_nearest": 0.681,
+    "n_rank": 113,
+    "auc_by_teacher": {
+     "3b1b": 0.972,
+     "lecturer": 0.939
+    }
+   },
+   "delta_burrows": {
+    "auc": 0.788,
+    "ci95": [
+     0.754,
+     0.819
+    ],
+    "n_same": 113,
+    "n_diff": 1672,
+    "n_videos": 60,
+    "keep": false,
+    "auc_by_teacher": {
+     "3b1b": 0.871,
+     "lecturer": 0.549
+    }
+   },
+   "lambdag": {
+    "auc": 0.948,
+    "ci95": [
+     0.92,
+     0.971
+    ],
+    "n_same": 113,
+    "n_diff": 1672,
+    "n_videos": 60,
+    "keep": true,
+    "own_teacher_nearest": 0.761,
+    "n_rank": 113,
+    "auc_by_teacher": {
+     "3b1b": 0.933,
+     "lecturer": 0.871
+    }
+   }
+  },
+  "1000": {
+   "imp": {
+    "auc": 0.975,
+    "ci95": [
+     0.963,
+     0.986
+    ],
+    "n_same": 97,
+    "n_diff": 1448,
+    "n_videos": 59,
+    "keep": true,
+    "own_teacher_nearest": 0.887,
+    "n_rank": 97,
+    "auc_by_teacher": {
+     "3b1b": 0.996,
+     "lecturer": 0.977
+    }
+   },
+   "imp_margin": {
+    "auc": 0.968,
+    "ci95": [
+     0.95,
+     0.985
+    ],
+    "n_same": 97,
+    "n_diff": 1448,
+    "n_videos": 59,
+    "keep": true,
+    "auc_by_teacher": {
+     "3b1b": 0.996,
+     "lecturer": 0.947
+    }
+   },
+   "delta_cos": {
+    "auc": 0.947,
+    "ci95": [
+     0.922,
+     0.968
+    ],
+    "n_same": 97,
+    "n_diff": 1448,
+    "n_videos": 59,
+    "keep": true,
+    "own_teacher_nearest": 0.742,
+    "n_rank": 97,
+    "auc_by_teacher": {
+     "3b1b": 0.976,
+     "lecturer": 0.937
+    }
+   },
+   "delta_burrows": {
+    "auc": 0.844,
+    "ci95": [
+     0.807,
+     0.882
+    ],
+    "n_same": 97,
+    "n_diff": 1448,
+    "n_videos": 59,
+    "keep": false,
+    "auc_by_teacher": {
+     "3b1b": 0.938,
+     "lecturer": 0.531
+    }
+   },
+   "lambdag": {
+    "auc": 0.963,
+    "ci95": [
+     0.94,
+     0.984
+    ],
+    "n_same": 97,
+    "n_diff": 1448,
+    "n_videos": 59,
+    "keep": true,
+    "own_teacher_nearest": 0.866,
+    "n_rank": 97,
+    "auc_by_teacher": {
+     "3b1b": 0.968,
+     "lecturer": 0.907
+    }
+   }
+  },
+  "2000": {
+   "imp": {
+    "auc": 0.982,
+    "ci95": [
+     0.973,
+     0.99
+    ],
+    "n_same": 48,
+    "n_diff": 762,
+    "n_videos": 44,
+    "keep": true,
+    "own_teacher_nearest": 0.875,
+    "n_rank": 48,
+    "auc_by_teacher": {
+     "3b1b": 1.0,
+     "lecturer": 0.994
+    }
+   },
+   "imp_margin": {
+    "auc": 0.978,
+    "ci95": [
+     0.964,
+     0.99
+    ],
+    "n_same": 48,
+    "n_diff": 762,
+    "n_videos": 44,
+    "keep": true,
+    "auc_by_teacher": {
+     "3b1b": 1.0,
+     "lecturer": 0.985
+    }
+   },
+   "delta_cos": {
+    "auc": 0.955,
+    "ci95": [
+     0.923,
+     0.977
+    ],
+    "n_same": 48,
+    "n_diff": 762,
+    "n_videos": 44,
+    "keep": true,
+    "own_teacher_nearest": 0.792,
+    "n_rank": 48,
+    "auc_by_teacher": {
+     "3b1b": 0.975,
+     "lecturer": 0.948
+    }
+   },
+   "delta_burrows": {
+    "auc": 0.89,
+    "ci95": [
+     0.849,
+     0.933
+    ],
+    "n_same": 48,
+    "n_diff": 762,
+    "n_videos": 44,
+    "keep": false,
+    "auc_by_teacher": {
+     "3b1b": 0.964,
+     "lecturer": 0.599
+    }
+   },
+   "lambdag": {
+    "auc": 0.976,
+    "ci95": [
+     0.959,
+     0.991
+    ],
+    "n_same": 48,
+    "n_diff": 762,
+    "n_videos": 44,
+    "keep": true,
+    "own_teacher_nearest": 0.896,
+    "n_rank": 48,
+    "auc_by_teacher": {
+     "3b1b": 0.984,
+     "lecturer": 0.948
+    }
+   }
+  }
+ },
+ "by_length_target_candidates_only": {
+  "250": {
+   "3b1b": {
+    "imp": {
+     "auc": 0.975,
+     "ci95": [
+      0.947,
+      0.994
+     ],
+     "n_same": 16,
+     "n_diff": 104
+    },
+    "imp_margin": {
+     "auc": 0.943,
+     "ci95": [
+      0.861,
+      0.995
+     ],
+     "n_same": 16,
+     "n_diff": 104
+    },
+    "delta_cos": {
+     "auc": 0.956,
+     "ci95": [
+      0.915,
+      0.987
+     ],
+     "n_same": 16,
+     "n_diff": 104
+    },
+    "delta_burrows": {
+     "auc": 0.791,
+     "ci95": [
+      0.68,
+      0.905
+     ],
+     "n_same": 16,
+     "n_diff": 104
+    },
+    "lambdag": {
+     "auc": 0.905,
+     "ci95": [
+      0.85,
+      0.952
+     ],
+     "n_same": 16,
+     "n_diff": 104
+    }
+   },
+   "lecturer": {
+    "imp": {
+     "auc": 0.882,
+     "ci95": [
+      0.756,
+      0.992
+     ],
+     "n_same": 16,
+     "n_diff": 104
+    },
+    "imp_margin": {
+     "auc": 0.838,
+     "ci95": [
+      0.636,
+      0.975
+     ],
+     "n_same": 16,
+     "n_diff": 104
+    },
+    "delta_cos": {
+     "auc": 0.917,
+     "ci95": [
+      0.837,
+      0.975
+     ],
+     "n_same": 16,
+     "n_diff": 104
+    },
+    "delta_burrows": {
+     "auc": 0.485,
+     "ci95": [
+      0.257,
+      0.725
+     ],
+     "n_same": 16,
+     "n_diff": 104
+    },
+    "lambdag": {
+     "auc": 0.848,
+     "ci95": [
+      0.731,
+      0.945
+     ],
+     "n_same": 16,
+     "n_diff": 104
+    }
+   }
+  },
+  "500": {
+   "3b1b": {
+    "imp": {
+     "auc": 0.982,
+     "ci95": [
+      0.956,
+      0.998
+     ],
+     "n_same": 16,
+     "n_diff": 103
+    },
+    "imp_margin": {
+     "auc": 0.975,
+     "ci95": [
+      0.938,
+      0.996
+     ],
+     "n_same": 16,
+     "n_diff": 103
+    },
+    "delta_cos": {
+     "auc": 0.972,
+     "ci95": [
+      0.934,
+      0.997
+     ],
+     "n_same": 16,
+     "n_diff": 103
+    },
+    "delta_burrows": {
+     "auc": 0.871,
+     "ci95": [
+      0.79,
+      0.941
+     ],
+     "n_same": 16,
+     "n_diff": 103
+    },
+    "lambdag": {
+     "auc": 0.933,
+     "ci95": [
+      0.865,
+      0.986
+     ],
+     "n_same": 16,
+     "n_diff": 103
+    }
+   },
+   "lecturer": {
+    "imp": {
+     "auc": 0.942,
+     "ci95": [
+      0.875,
+      0.992
+     ],
+     "n_same": 16,
+     "n_diff": 103
+    },
+    "imp_margin": {
+     "auc": 0.924,
+     "ci95": [
+      0.841,
+      0.989
+     ],
+     "n_same": 16,
+     "n_diff": 103
+    },
+    "delta_cos": {
+     "auc": 0.939,
+     "ci95": [
+      0.875,
+      0.985
+     ],
+     "n_same": 16,
+     "n_diff": 103
+    },
+    "delta_burrows": {
+     "auc": 0.549,
+     "ci95": [
+      0.322,
+      0.776
+     ],
+     "n_same": 16,
+     "n_diff": 103
+    },
+    "lambdag": {
+     "auc": 0.871,
+     "ci95": [
+      0.72,
+      0.982
+     ],
+     "n_same": 16,
+     "n_diff": 103
+    }
+   }
+  },
+  "1000": {
+   "3b1b": {
+    "imp": {
+     "auc": 0.996,
+     "ci95": [
+      0.986,
+      1.0
+     ],
+     "n_same": 16,
+     "n_diff": 87
+    },
+    "imp_margin": {
+     "auc": 0.996,
+     "ci95": [
+      0.986,
+      1.0
+     ],
+     "n_same": 16,
+     "n_diff": 87
+    },
+    "delta_cos": {
+     "auc": 0.976,
+     "ci95": [
+      0.94,
+      0.998
+     ],
+     "n_same": 16,
+     "n_diff": 87
+    },
+    "delta_burrows": {
+     "auc": 0.938,
+     "ci95": [
+      0.875,
+      0.981
+     ],
+     "n_same": 16,
+     "n_diff": 87
+    },
+    "lambdag": {
+     "auc": 0.968,
+     "ci95": [
+      0.93,
+      0.995
+     ],
+     "n_same": 16,
+     "n_diff": 87
+    }
+   },
+   "lecturer": {
+    "imp": {
+     "auc": 0.977,
+     "ci95": [
+      0.928,
+      1.0
+     ],
+     "n_same": 15,
+     "n_diff": 88
+    },
+    "imp_margin": {
+     "auc": 0.947,
+     "ci95": [
+      0.854,
+      1.0
+     ],
+     "n_same": 15,
+     "n_diff": 88
+    },
+    "delta_cos": {
+     "auc": 0.937,
+     "ci95": [
+      0.868,
+      0.987
+     ],
+     "n_same": 15,
+     "n_diff": 88
+    },
+    "delta_burrows": {
+     "auc": 0.531,
+     "ci95": [
+      0.335,
+      0.795
+     ],
+     "n_same": 15,
+     "n_diff": 88
+    },
+    "lambdag": {
+     "auc": 0.907,
+     "ci95": [
+      0.777,
+      0.997
+     ],
+     "n_same": 15,
+     "n_diff": 88
+    }
+   }
+  },
+  "2000": {
+   "3b1b": {
+    "imp": {
+     "auc": 1.0,
+     "ci95": [
+      1.0,
+      1.0
+     ],
+     "n_same": 10,
+     "n_diff": 44
+    },
+    "imp_margin": {
+     "auc": 1.0,
+     "ci95": [
+      1.0,
+      1.0
+     ],
+     "n_same": 10,
+     "n_diff": 44
+    },
+    "delta_cos": {
+     "auc": 0.975,
+     "ci95": [
+      0.927,
+      1.0
+     ],
+     "n_same": 10,
+     "n_diff": 44
+    },
+    "delta_burrows": {
+     "auc": 0.964,
+     "ci95": [
+      0.904,
+      1.0
+     ],
+     "n_same": 10,
+     "n_diff": 44
+    },
+    "lambdag": {
+     "auc": 0.984,
+     "ci95": [
+      0.947,
+      1.0
+     ],
+     "n_same": 10,
+     "n_diff": 44
+    }
+   },
+   "lecturer": {
+    "imp": {
+     "auc": 0.994,
+     "ci95": [
+      0.974,
+      1.0
+     ],
+     "n_same": 7,
+     "n_diff": 47
+    },
+    "imp_margin": {
+     "auc": 0.985,
+     "ci95": [
+      0.951,
+      1.0
+     ],
+     "n_same": 7,
+     "n_diff": 47
+    },
+    "delta_cos": {
+     "auc": 0.948,
+     "ci95": [
+      0.863,
+      0.996
+     ],
+     "n_same": 7,
+     "n_diff": 47
+    },
+    "delta_burrows": {
+     "auc": 0.599,
+     "ci95": [
+      0.309,
+      0.883
+     ],
+     "n_same": 7,
+     "n_diff": 47
+    },
+    "lambdag": {
+     "auc": 0.948,
+     "ci95": [
+      0.834,
+      1.0
+     ],
+     "n_same": 7,
+     "n_diff": 47
+    }
+   }
+  }
+ },
+ "leaky_reference": false,
+ "sentence_marks": false,
+ "settings": {
+  "draws": 6,
+  "iters": 100,
+  "lg_draws": 2,
+  "N": 5,
+  "max_windows": 2,
+  "videos_per_educator": 8
+ },
+ "kept": {
+  "imp": {
+   "min_words_for_auc_0.80": 250
+  },
+  "imp_margin": {
+   "min_words_for_auc_0.80": 250
+  },
+  "delta_cos": {
+   "min_words_for_auc_0.80": 250
+  },
+  "delta_burrows": {
+   "min_words_for_auc_0.80": null
+  },
+  "lambdag": {
+   "min_words_for_auc_0.80": 250
+  }
+ }
+}
