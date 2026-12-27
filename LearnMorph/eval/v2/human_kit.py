@@ -22,6 +22,7 @@ warning at the top of the key file. No sentence is shown twice while the texts l
 sanity kit: the teacher against other real educators.
 """
 import argparse
+import hashlib
 import html
 import json
 import random
@@ -80,7 +81,7 @@ function show(){const q=KIT.pairs[state.i], a=state.answers[q.id];
  <button class="nav" ${a?"":"disabled"} onclick="go(1)">${state.i===KIT.pairs.length-1?"Finish":"Next"}</button></div>`);window.scrollTo(0,0)}
 function pick(c){const q=KIT.pairs[state.i];state.answers[q.id]=c;state.times[q.id]=Math.round((Date.now()-state.t0)/1000);show()}
 function go(d){state.i+=d;state.t0=Date.now();if(state.i>=KIT.pairs.length)done();else show()}
-function done(){const out={kit:KIT.tag,participant:state.who,knows_teacher:state.knows,finished:new Date().toISOString(),answers:state.answers,seconds:state.times};
+function done(){const out={kit:KIT.tag,build:KIT.build,participant:state.who,knows_teacher:state.knows,finished:new Date().toISOString(),answers:state.answers,seconds:state.times};
  const url=URL.createObjectURL(new Blob([JSON.stringify(out,null,1)],{type:"application/json"}));
  const name=`answers_${KIT.tag}_${state.who.replace(/[^a-z0-9]+/gi,"_")}.json`;
  $(`<h1>Done. Thank you.</h1><p>Click to save your answers, then send the file back.</p>
@@ -329,10 +330,11 @@ def build(a):
     out = V2 / "human"
     out.mkdir(exist_ok=True)
     minutes = round(sum(len(p[k].split()) for p in pairs for k in "ab") / 230)  # reading speed, excerpts left closed
-    data = json.dumps({"tag": a.tag, "label": a.teacher_label, "minutes": minutes, "pairs": pairs}).replace("</", "<\\/")
+    build_id = hashlib.sha1(json.dumps(pairs).encode()).hexdigest()[:8]  # ties an answers file to this exact page
+    data = json.dumps({"tag": a.tag, "build": build_id, "label": a.teacher_label, "minutes": minutes, "pairs": pairs}).replace("</", "<\\/")
     (out / f"{a.tag}.html").write_text(PAGE.replace("__DATA__", data))
     (out / f"{a.tag}.key.json").write_text(json.dumps(
-        {**warning, "tag": a.tag, "teacher": T, "manifest_sha1": info["manifest_sha1"], "leak_check": leak, "pairs": key}, indent=1))
+        {**warning, "tag": a.tag, "build": build_id, "teacher": T, "manifest_sha1": info["manifest_sha1"], "leak_check": leak, "pairs": key}, indent=1))
     kinds = {}
     for k in key.values():
         kinds[k["type"]] = kinds.get(k["type"], 0) + 1
@@ -343,10 +345,13 @@ def build(a):
 
 
 def score(a):
-    key = json.loads(Path(a.key).read_text())["pairs"]
+    kit = json.loads(Path(a.key).read_text())
+    key = kit["pairs"]
     rows, people = [], []
     for f in a.answers:
         ans = json.loads(Path(f).read_text())
+        if ans.get("build") != kit.get("build"):
+            raise SystemExit(f"{Path(f).name} was answered on another build of this kit than {Path(a.key).name}: use that kit's key")
         people.append({"participant": ans["participant"], "knows_teacher": ans.get("knows_teacher"),
                        "answered": len(ans["answers"])})
         for pid, choice in ans["answers"].items():
@@ -376,7 +381,7 @@ def score(a):
         out["plan_bar"] = {"bar": "generated picked as the teacher in >= 35% of real-vs-generated pairs",
                            "rate": g["rate"], "met": g["rate"] >= 0.35,
                            "attention_check_real_vs_other": out["by_type"].get("real_vs_other", {}).get("rate")}
-    warning = json.loads(Path(a.key).read_text()).get("WARNING")
+    warning = kit.get("WARNING")
     out = {"WARNING": warning, **out} if warning else out
     print(json.dumps(out, indent=1))
     if a.out:
