@@ -81,7 +81,9 @@ scripts or whole videos (`stats.cluster_bootstrap`) and are omitted when there a
 
 Pass each script with the frozen video it shares a topic with (`script.md=<video_id>`), so that subject cannot give
 the answer away. Both passages of a pair have exactly the same number of words, end on a sentence, and use only the
-punctuation real captions use. The builder prints a leak check and exits 1 when it fails: do not send that kit. It
-looks at passage length, punctuation, words that mark one side, and words per sentence; the punctuation and word
+punctuation real captions use. The builder prints a leak check and writes nothing when it fails; `--allow-leaky`
+writes the kit anyway, for an informal look, with a warning at the top of the key file. Without `--scripts` it builds
+a sanity kit, the teacher against other real educators (`--controls 8`), which shows whether a person can do the
+task at all. `--passage-words 80` gives a kit of 8 pairs that takes about 5 minutes. The check looks at passage length, punctuation, words that mark one side, and words per sentence; the punctuation and word
 limits are what real passages against real passages by the same teacher show by chance at that kit size, so an
 honest kit still fails now and then (each limit is a 95th percentile). Everything in `human/` stays out of git.

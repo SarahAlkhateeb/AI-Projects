@@ -176,14 +176,14 @@ those two are no longer independent evidence for it. Judge such versions on `del
 ## Limits
 
 - **Topic-matched mode (`--reference-video`) inflates scores.** On the four frozen 3b1b topics, an unstyled explainer scores -0.35 to 1.69 where 1 is the real teacher, because it shares its topic with the only reference video. Read it only as the gap to unstyled and few-shot texts on the same topic, never against 0.6. A milder form applies to any script on a frozen video's topic.
-- **No human answers yet, and no kit ready to send.** The kit builder takes `script=video_id` pairs and flags kits that give the answer away (exit code 1); it needs pipeline scripts written on the frozen videos' topics.
+- **No human answers yet.** The kit builder pairs each script with the frozen video on its topic and writes nothing if the pair gives the answer away. The first two topic-matched scripts fail that check, so kits built from them (`--allow-leaky`) are for an informal look only.
 - **One topic and one writer model** (claude-sonnet-5-5) behind every generated text here.
 - **Judge model.** The Google key is on the free tier, so the judge is a small model. Set `LM_V2_JUDGE_MODEL` once billing is on.
 - **Simplifications:** no part-of-speech tagger (word list plus suffix classes); LambdaG uses 5-grams and one reference model per educator, not the paper's 10-grams and 100 samples. Validity was measured on these versions.
 
 ## API spend
 
-$2.38 recorded in `cache/usage.jsonl` when this report was rendered (cap $8). The ledger is shared, so runs of
+$4.35 recorded in `cache/usage.jsonl` when this report was rendered (cap $8). The ledger is shared, so runs of
 `run.py` by other workstreams are included. Gemini is counted at paid prices although the key is on the free tier.
 
 | model | calls | input tokens | output tokens | USD |
@@ -192,6 +192,6 @@ $2.38 recorded in `cache/usage.jsonl` when this report was rendered (cap $8). Th
 | gemini-3.6-flash | 16 | 18,817 | 4,880 | 0.032 |
 | claude-sonnet-5-5 | 42 | 50,495 | 87,348 | 0.974 |
 | gemini-3.5-flash-lite | 441 | 563,649 | 29,059 | 0.242 |
-| claude-sonnet-5-6 | 50 | 44,031 | 104,457 | 1.133 |
+| claude-sonnet-5-6 | 128 | 122,355 | 285,808 | 3.103 |
 
 Sources and corrections to PLAN.md sections 1 and 8: `literature.md`.

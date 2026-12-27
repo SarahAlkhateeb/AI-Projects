@@ -17,8 +17,9 @@ asks the same question, so neither gives the pair type away.
 
 PATH=VIDEO_ID says which frozen video the script shares its topic with: the real passage then comes from that video
 and other educators' passages from the same subject. Without it a reader can pick the generated side by subject
-alone. The builder prints a leak check and exits 1 if it fails: do not send such a kit.
-Real passages never come from the videos the excerpts come from. Names are replaced with [name].
+alone. The builder prints a leak check and writes nothing if it fails; --allow-leaky writes the kit anyway, with a
+warning at the top of the key file. No sentence is shown twice while the texts last. Without --scripts it builds a
+sanity kit: the teacher against other real educators.
 """
 import argparse
 import html
@@ -27,6 +28,7 @@ import random
 import re
 import statistics
 import sys
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -61,8 +63,8 @@ const state = {i:-1, answers:{}, who:"", knows:"", t0:Date.now(), times:{}};
 const $ = (h)=>{document.getElementById("app").innerHTML=h};
 function intro(){ $(`<h1>Which one is the teacher?</h1>
 <p>You will see ${KIT.pairs.length} pairs of short passages from teaching videos, written out as text. For each pair, answer one question.
-There are no trick rules: go with your ear. If you really cannot tell, say so. It takes about ${Math.ceil(KIT.pairs.length*1.2)} minutes.</p>
-<p class="muted">Names are replaced with [name]. Some passages are real transcripts, some are not. Subjects differ on purpose, so judge the voice, not the subject.</p>
+There are no trick rules: go with your ear. If you really cannot tell, say so. It takes about ${KIT.minutes} minutes.</p>
+<p class="muted">Names are replaced with [name]. Some passages may be imitations. Judge the voice, not the subject.</p>
 <p><label>Your name or initials<br><input id="who"></label></p>
 <p><label>How well do you know ${KIT.label}'s videos?<br><select id="knows"><option value="">choose</option>
 <option>never watched</option><option>watched a few</option><option>watched many</option></select></label></p>
@@ -70,7 +72,7 @@ There are no trick rules: go with your ear. If you really cannot tell, say so. I
 function start(){state.who=document.getElementById("who").value.trim();state.knows=document.getElementById("knows").value;
  if(!state.who||!state.knows){alert("Please fill in both fields.");return} state.i=0;state.t0=Date.now();show()}
 function show(){const q=KIT.pairs[state.i], a=state.answers[q.id];
- const ex=q.excerpts.length?`<details open><summary>Excerpts from ${KIT.label} (for reference)</summary>${q.excerpts.map(e=>`<div class="ex">${e}</div>`).join("")}</details>`:"";
+ const ex=q.excerpts.length?`<details><summary>Need a reminder? Open an excerpt from ${KIT.label}</summary>${q.excerpts.map(e=>`<div class="ex">${e}</div>`).join("")}</details>`:"";
  $(`<p class="muted">Pair ${state.i+1} of ${KIT.pairs.length}</p>${ex}<h1>${q.question}</h1>
  <div class="pair"><div class="p"><h3>Passage A</h3>${q.a}</div><div class="p"><h3>Passage B</h3>${q.b}</div></div>
  <div class="choices">${["A","B","cannot_tell"].map(c=>`<button class="${a===c?"sel":""}" onclick="pick('${c}')">${c==="cannot_tell"?"Can't tell":"Passage "+c}</button>`).join("")}</div>
@@ -89,7 +91,6 @@ intro();
 
 
 MAX_SENTENCE_RATIO = 1.5
-MIN_WORDS, MAX_WORDS = 200, 240  # passage length; both sides of a pair get exactly the same number of words
 SPOKEN = {"%": " percent", "+": " plus ", "=": " equals ", "^": " to the ", "°": " degrees", "&": " and ", "@": " at "}
 PUNCT = {",": ",", "?": r"\?", "'": "'", "hyphen": "-", "digits": r"\d", "other": r"[^\w\s.,?'-]"}
 
@@ -98,6 +99,7 @@ def plain(text):
     """The punctuation real captions use and nothing else (. , ? ' and hyphens inside words), for every passage."""
     t = text.replace("\u2019", "'").replace("\u2018", "'")
     t = re.sub(r"(?<=\d)\s*/\s*(?=\d)", " over ", t)
+    t = re.sub(r"\s[-\u2212]\s?(?=\d|[b-hj-zB-HJ-Z]\b)", " minus ", t)  # before a number or a one-letter variable
     for k, v in SPOKEN.items():
         t = t.replace(k, v)
     t = re.sub(r"\.{2,}|\u2026|!", ".", t)
@@ -109,30 +111,45 @@ def plain(text):
     return re.sub(r"\s+", " ", t).strip(" ,")
 
 
-def spans(text, mask_names):
-    """{word count: [passage, ...]} for every run of whole sentences of MIN_WORDS to MAX_WORDS words. Runs that
-    contain a hidden name are left out, because only real passages would show the [name] tag."""
+def spans(text, mask_names, words=220):
+    """{word count: [(first sentence, last sentence, passage), ...]} for runs of whole sentences within 10% of `words`.
+    Runs that contain a hidden name are left out, because only real passages would show the [name] tag."""
     text = mask_names(text).replace("[name]", TAG)  # raw_sentences drops anything in square brackets
     ss = [None if TAG in s else plain(s) for s in raw_sentences(text)]
     lens, out = [len(s.split()) if s else 0 for s in ss], {}
+    lo, hi = 0.9 * words, 1.1 * words
     for i in range(len(ss)):
         n = 0
         for j in range(i, len(ss)):
             n += lens[j]
-            if ss[j] is None or n > MAX_WORDS:
+            if ss[j] is None or n > hi:
                 break
-            if n >= MIN_WORDS:
-                out.setdefault(n, []).append(" ".join(x for x in ss[i:j + 1] if x))
+            if n >= lo:
+                out.setdefault(n, []).append((i, j, " ".join(x for x in ss[i:j + 1] if x)))
     return out
 
 
-def equal_pair(x, y, rng):
-    """One passage from each side, whole sentences, exactly the same number of words."""
-    common = sorted(set(x) & set(y))
+def equal_pair(x, y, rng, used=None):
+    """One passage from each side, whole sentences, exactly the same number of words. `used` is the kit's record of
+    sentences already shown: they are not shown again, unless a text has run out ("reused" is then added to it)."""
+    used = set() if used is None else used
+
+    def fresh(side):
+        out = {n: [p for p in ps if used.isdisjoint((id(side), k) for k in range(p[0], p[1] + 1))]
+               for n, ps in side.items()}
+        return {n: ps for n, ps in out.items() if ps}
+    fx, fy = fresh(x), fresh(y)
+    if not set(fx) & set(fy):
+        used.add("reused")
+        fx, fy = x, y
+    common = sorted(set(fx) & set(fy))
     if not common:
         raise SystemExit("no two passages of equal length: a script is too short or has almost no sentence ends")
     n = rng.choice(common)
-    return rng.choice(x[n]), rng.choice(y[n])
+    picks = rng.choice(fx[n]), rng.choice(fy[n])
+    for side, (i, j, _) in zip((x, y), picks, strict=True):
+        used.update((id(side), k) for k in range(i, j + 1))
+    return picks[0][2], picks[1][2]
 
 
 def _topic_words(text):
@@ -163,11 +180,11 @@ def chance_gaps(plan, rng, draws=200):
     Shuffling sides pair by pair instead would be too strict: passages of one script share their vocabulary."""
     words, punct = [], []
     for _ in range(draws):
-        g, r = [], []
+        g, r, used = [], [], set()
         for real, stand_ins, n in plan:
             other = rng.choice(stand_ins)
             for _ in range(n):
-                a, b = equal_pair(other, real, rng)
+                a, b = equal_pair(other, real, rng, used)
                 g.append(a)
                 r.append(b)
         words.append(widest(gaps(g, r, _topic_words)))
@@ -178,40 +195,43 @@ def chance_gaps(plan, rng, draws=200):
     return {"words": p95(words), "punctuation": p95(punct)}
 
 
-def leak_check(gen, real, chance):
-    """Can a reader tell generated from real without listening to the voice? gen[i] and real[i] are one pair;
-    `chance` = chance_gaps(...)."""
+def leak_check(gen, real, chance, side="generated"):
+    """Can a reader tell the two sides apart without listening to the voice? gen[i] and real[i] are one pair;
+    `chance` = chance_gaps(...); `side` names what `gen` holds."""
     words, punct = gaps(gen, real, _topic_words), gaps(gen, real, _punct)
     n = [(len(a.split()), len(b.split())) for a, b in zip(gen, real, strict=True)]
-    sent = [statistics.median(len(t.split()) / max(1, len(re.findall(r"[.?]+(?=\s|$)", t))) for t in side)
-            for side in (gen, real)]
-    length = {"generated_longer": sum(a > b for a, b in n), "real_longer": sum(b > a for a, b in n),
+    sent = [statistics.median(len(t.split()) / max(1, len(re.findall(r"[.?]+(?=\s|$)", t))) for t in passages)
+            for passages in (gen, real)]
+    length = {f"{side}_longer": sum(a > b for a, b in n), "real_longer": sum(b > a for a, b in n),
               "equal": sum(a == b for a, b in n), "largest_gap": rnd(max(abs(a - b) / max(a, b) for a, b in n), 3)}
     fails = [name for name, bad in (
         ("passage length", length["largest_gap"] > 0.03 or
-         abs(length["generated_longer"] - length["real_longer"]) > max(2, 0.25 * len(n))),
+         abs(length[f"{side}_longer"] - length["real_longer"]) > max(2, 0.25 * len(n))),
         ("punctuation", widest(punct) > chance["punctuation"]),
         ("topic words", widest(words) > chance["words"]),
         ("sentence length", max(sent) / min(sent) >= MAX_SENTENCE_RATIO)) if bad]
 
     def show(sh, k):
-        return {w: {"generated": rnd(a, 2), "real": rnd(b, 2)} for w, (a, b) in list(sh.items())[:k]}
-    return {"ok": not fails, "fails": fails, "n_pairs": len(n), "length": length, "punctuation": show(punct, len(PUNCT)),
-            "words_per_sentence": {"generated": rnd(sent[0], 1), "real": rnd(sent[1], 1)}, "top_words": show(words, 5),
+        return {w: {side: rnd(a, 2), "real": rnd(b, 2)} for w, (a, b) in list(sh.items())[:k]}
+    return {"ok": not fails, "fails": fails, "side": side, "n_pairs": len(n), "length": length, "punctuation": show(punct, len(PUNCT)),
+            "words_per_sentence": {side: rnd(sent[0], 1), "real": rnd(sent[1], 1)}, "top_words": show(words, 5),
             "chance_limits": {k: rnd(v, 2) for k, v in chance.items()}}
 
 
 def print_leak(k):
+    side = k["side"]
+
     def shares(d):
-        return ", ".join(f"{w} {v['generated']:.0%} vs {v['real']:.0%}" for w, v in d.items())
+        return ", ".join(f"{w} {v[side]:.0%} vs {v['real']:.0%}" for w, v in d.items())
     s, n, c = k["words_per_sentence"], k["length"], k["chance_limits"]
-    print(f"\nLEAK CHECK over {k['n_pairs']} real-vs-generated pairs: "
-          f"{'PASS' if k['ok'] else 'FAIL (' + ', '.join(k['fails']) + ') - do not send this kit'}")
-    print(f"  longer passage       generated {n['generated_longer']}, real {n['real_longer']}, equal {n['equal']}; "
+    print(f"\nLEAK CHECK over {k['n_pairs']} pairs, {side} vs real teacher: "
+          f"{'PASS' if k['ok'] else 'FAIL (' + ', '.join(k['fails']) + ')'}")
+    print(f"  longer passage       {side} {n[side + '_longer']}, real {n['real_longer']}, equal {n['equal']}; "
           f"largest gap {n['largest_gap']:.1%}   (limit 3%)")
-    print(f"  punctuation present  {shares(k['punctuation'])}   (generated vs real; limit {c['punctuation']:.0%} gap)")
+    print(f"  punctuation present  {shares(k['punctuation'])}   ({side} vs real; limit {c['punctuation']:.0%} gap)")
     print(f"  words marking a side {shares(k['top_words'])}   (limit {c['words']:.0%} gap)")
-    print(f"  words per sentence   generated {s['generated']}, real {s['real']}   (limit {MAX_SENTENCE_RATIO}x)")
+    a, b = s[side], s["real"]
+    print(f"  words per sentence   {side} {a}, real {b}, ratio {max(a, b) / min(a, b):.2f}   (limit {MAX_SENTENCE_RATIO})")
     print("  gap limits = 95th percentile for real passages against real ones by the same teacher, at this kit size")
 
 
@@ -245,7 +265,7 @@ def build(a):
 
     def sp(d):
         if d["video_id"] not in cache:
-            cache[d["video_id"]] = spans(d["text"], m)
+            cache[d["video_id"]] = spans(d["text"], m, a.passage_words)
         return cache[d["video_id"]]
 
     def usable(pool):
@@ -255,54 +275,71 @@ def build(a):
         pool = [d for d in ex_src if d["video_id"] not in avoid] or ex_src
         raw = [m(raw_window(rng.choice(pool)["text"], EXCERPT_WORDS, rng)) for _ in range(a.excerpts)]
         return [html.escape(plain(t.replace("[name]", TAG)).replace(TAG, "[name]")) for t in raw]
-    made, sides = [], {"generated": [], "real_teacher": []}
+    # without scripts this is a sanity kit: the teacher against other real educators, to see if a person can do the task
+    side, watched = ("generated", "real_vs_gen") if scripts else ("other educator", "real_vs_other")
+    made, left, right, used, lead = [], [], [], set(), Counter()
 
     def add(kind, x, y, x_role, y_role, cluster, avoid):
-        x_first = rng.random() < 0.5
+        coin = rng.random() < 0.5
+        x_first = coin if lead[kind] == 0 else lead[kind] < 0  # each side comes first equally often in every pair type
+        lead[kind] += 1 if x_first else -1
         made.append(({"question": q_teacher, "excerpts": excerpts(avoid),
                       "a": html.escape(x if x_first else y), "b": html.escape(y if x_first else x)},
                      {"type": kind, "A": x_role if x_first else y_role, "B": y_role if x_first else x_role,
                       "cluster": cluster}))
-        if kind == "real_vs_gen":
-            sides[x_role].append(x)
-            sides[y_role].append(y)
+        if kind == watched:  # (generated or other educator, real teacher)
+            left.append(y if x_role == "real_teacher" else x)
+            right.append(x if x_role == "real_teacher" else y)
     q_teacher = f"Which passage is really by {a.teacher_label}?"
     plan = []
     for text, name, match in scripts:
-        gen, real = spans(text, m), match or real_src
+        gen, real = spans(text, m, a.passage_words), match or real_src
         for _ in range(a.pairs_per_script):
             rd = rng.choice(real)
-            add("real_vs_gen", *equal_pair(gen, sp(rd), rng), "generated", "real_teacher", name, {rd["video_id"]})
+            add("real_vs_gen", *equal_pair(gen, sp(rd), rng, used), "generated", "real_teacher", name, {rd["video_id"]})
         for _ in range(max(1, a.pairs_per_script // 2)):
             od = rng.choice(usable(same_subject(match[0], others) if match else others))
-            add("gen_vs_other", *equal_pair(gen, sp(od), rng), "generated", "real_other", name, set())
+            add("gen_vs_other", *equal_pair(gen, sp(od), rng, used), "generated", "real_other", name, set())
         rd = rng.choice(real)
         plan.append((sp(rd), [sp(d) for d in usable(same_subject(rd, ex_src))], a.pairs_per_script))
-    for _ in range(a.controls):
-        rd = rng.choice(real_src)
+    turn = rng.sample(real_src, len(real_src))  # controls go round the teacher's videos evenly
+    for c in range(a.controls):
+        rd = turn[c % len(turn)]
         od = rng.choice(usable(same_subject(rd, others)))
-        add("real_vs_other", *equal_pair(sp(rd), sp(od), rng), "real_teacher", "real_other",
+        add("real_vs_other", *equal_pair(sp(rd), sp(od), rng, used), "real_teacher", "real_other",
             "control:" + rd["video_id"], {rd["video_id"]})
-        d1 = rng.choice(real_src)
-        d2 = rng.choice(usable(same_subject(d1, [d for d in tdocs if d is not d1])))
-        add("real_vs_real", *equal_pair(sp(d1), sp(d2), rng), "real_teacher", "real_teacher_2",
-            "control:" + d1["video_id"], {d1["video_id"], d2["video_id"]})
+        if not scripts:
+            plan.append((sp(rd), [sp(d) for d in usable(same_subject(rd, ex_src))], 1))
+            continue
+        d2 = rng.choice(usable(same_subject(rd, [d for d in tdocs if d is not rd])))
+        add("real_vs_real", *equal_pair(sp(rd), sp(d2), rng, used), "real_teacher", "real_teacher_2",
+            "control:" + rd["video_id"], {rd["video_id"], d2["video_id"]})
     rng.shuffle(made)
     pairs = [{"id": f"p{i + 1:03d}", **p} for i, (p, _) in enumerate(made)]
     key = {f"p{i + 1:03d}": k for i, (_, k) in enumerate(made)}
-    leak = leak_check(sides["generated"], sides["real_teacher"], chance_gaps(plan, rng))
+    leak = leak_check(left, right, chance_gaps(plan, rng), side)
+    print_leak(leak)
+    if "reused" in used:
+        print("  NOTE: a text ran out of fresh sentences, so some passages overlap; ask for fewer or shorter pairs")
+    if not leak["ok"] and not a.allow_leaky:
+        print("\nNo kit written. Fix the scripts, or pass --allow-leaky to build it for an informal look.")
+        return False
+    warning = {} if leak["ok"] else {"WARNING": f"LEAKY KIT ({', '.join(leak['fails'])}): a reader can tell the sides apart without knowing "
+                                                 "the teacher. Informal look only; do not quote its results."}
     out = V2 / "human"
     out.mkdir(exist_ok=True)
-    data = json.dumps({"tag": a.tag, "label": a.teacher_label, "pairs": pairs}).replace("</", "<\\/")
+    minutes = round(sum(len(p[k].split()) for p in pairs for k in "ab") / 230)  # reading speed, excerpts left closed
+    data = json.dumps({"tag": a.tag, "label": a.teacher_label, "minutes": minutes, "pairs": pairs}).replace("</", "<\\/")
     (out / f"{a.tag}.html").write_text(PAGE.replace("__DATA__", data))
     (out / f"{a.tag}.key.json").write_text(json.dumps(
-        {"tag": a.tag, "teacher": T, "manifest_sha1": info["manifest_sha1"], "leak_check": leak, "pairs": key}, indent=1))
+        {**warning, "tag": a.tag, "teacher": T, "manifest_sha1": info["manifest_sha1"], "leak_check": leak, "pairs": key}, indent=1))
     kinds = {}
     for k in key.values():
         kinds[k["type"]] = kinds.get(k["type"], 0) + 1
-    print(f"{len(pairs)} pairs {kinds}\n  send:    {out / (a.tag + '.html')}\n  private: {out / (a.tag + '.key.json')}")
-    print_leak(leak)
-    return leak["ok"]
+    print(f"\n{len(pairs)} pairs {kinds}\n  send:    {out / (a.tag + '.html')}\n  private: {out / (a.tag + '.key.json')}")
+    if warning:
+        print(f"  {warning['WARNING']}")
+    return True
 
 
 def score(a):
@@ -339,6 +376,8 @@ def score(a):
         out["plan_bar"] = {"bar": "generated picked as the teacher in >= 35% of real-vs-generated pairs",
                            "rate": g["rate"], "met": g["rate"] >= 0.35,
                            "attention_check_real_vs_other": out["by_type"].get("real_vs_other", {}).get("rate")}
+    warning = json.loads(Path(a.key).read_text()).get("WARNING")
+    out = {"WARNING": warning, **out} if warning else out
     print(json.dumps(out, indent=1))
     if a.out:
         Path(a.out).write_text(json.dumps(out, indent=1))
@@ -348,7 +387,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
-    b.add_argument("--scripts", nargs="+", required=True, metavar="PATH[=VIDEO_ID]")
+    b.add_argument("--scripts", nargs="*", default=[], metavar="PATH[=VIDEO_ID]",
+                   help="leave out for a sanity kit: the teacher vs other real educators, --controls pairs")
+    b.add_argument("--passage-words", type=int, default=220)
+    b.add_argument("--allow-leaky", action="store_true", help="write the kit even if the leak check fails")
     b.add_argument("--teacher", required=True)
     b.add_argument("--teacher-label", default="this teacher")
     b.add_argument("--tag", required=True)

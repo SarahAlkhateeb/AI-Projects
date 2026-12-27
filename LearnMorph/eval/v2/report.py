@@ -283,7 +283,7 @@ those two are no longer independent evidence for it. Judge such versions on `del
 ## Limits
 
 - **Topic-matched mode (`--reference-video`) inflates scores.** {claim(max(unst) > 1, f"On the four frozen 3b1b topics, an unstyled explainer scores {min(unst):.2f} to {max(unst):.2f} where 1 is the real teacher, because it shares its topic with the only reference video.")} Read it only as the gap to unstyled and few-shot texts on the same topic, never against 0.6. A milder form applies to any script on a frozen video's topic.
-- **No human answers yet, and no kit ready to send.** The kit builder takes `script=video_id` pairs and flags kits that give the answer away (exit code 1); it needs pipeline scripts written on the frozen videos' topics.
+- **No human answers yet.** The kit builder pairs each script with the frozen video on its topic and writes nothing if the pair gives the answer away. The first two topic-matched scripts fail that check, so kits built from them (`--allow-leaky`) are for an informal look only.
 - **One topic and one writer model** ({res['3b1b']['writer_model_for_controls']}) behind every generated text here.
 - **Judge model.** The Google key is on the free tier, so the judge is a small model. Set `LM_V2_JUDGE_MODEL` once billing is on.
 - **Simplifications:** no part-of-speech tagger (word list plus suffix classes); LambdaG uses 5-grams and one reference model per educator, not the paper's 10-grams and 100 samples. Validity was measured on these versions.

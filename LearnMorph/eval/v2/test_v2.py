@@ -160,6 +160,7 @@ def test_raw_window_is_bounded():
 def test_kit_passages_match_in_length_and_punctuation():
     assert plain('Wait: "so" (really) it\'s 1/2 -- yes! 50% of the well-known set; ok...') == (
         "Wait, so really it's 1 over 2, yes. 50 percent of the well-known set, ok.")
+    assert plain("365 - 2 is x -1 - a well-known fact - really.") == "365 minus 2 is x minus 1, a well-known fact, really."
     rng = random.Random(0)
 
     def talk(lo, hi, mark):
@@ -168,6 +169,12 @@ def test_kit_passages_match_in_length_and_punctuation():
     for _ in range(50):
         a, b = equal_pair(x, y, rng)
         assert len(a.split()) == len(b.split()) and "!" not in a and a.endswith(".") and b.endswith(".")
+    x = spans(" ".join(f"word{i} " + "so " * rng.randint(4, 11) + "end." for i in range(150)), lambda s: s, 80)
+    y, used, seen = spans(talk(20, 30, "."), lambda s: s, 80), set(), []
+    while "reused" not in used:
+        seen.append(equal_pair(x, y, rng, used)[0])
+    shown = [w for t in seen[:-1] for w in t.split() if w.startswith("word")]
+    assert len(seen) > 5 and len(shown) == len(set(shown))  # nothing comes back before a text has run out
     assert spans("Hello Grant. " * 300, lambda s: s.replace("Grant", "[name]")) == {}  # a name tag would mark the real side
 
 
