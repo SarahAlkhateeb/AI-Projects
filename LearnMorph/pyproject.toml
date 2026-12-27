@@ -17,7 +17,14 @@ dependencies = [
     "scenedetect>=0.7",
     "faster-whisper>=1.2.1",
     "onnxruntime<1.21",
-    "google-genai>=2.10.0",
+    # learnmorph_profile.py: Gemini video pass (3.12+ for per-video fps), frame analysis,
+    # and on-screen text through Apple's Vision framework.
+    "google-genai>=3.12",
+    "numpy>=2.0",
+    "opencv-python>=4.10",
+    "pillow>=10",
+    "python-dotenv>=1.0",
+    "ocrmac>=1.0; sys_platform == 'darwin'",
     # tts_vm.py: local TTS engine and its wav writer.
     "kokoro-onnx>=0.7.0",
     "soundfile>=0.14.0",
