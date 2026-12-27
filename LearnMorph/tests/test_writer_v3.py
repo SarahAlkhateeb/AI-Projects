@@ -227,3 +227,55 @@ def test_openings_from_same_area_videos_are_logged(monkeypatch):
     assert [(g["video_id"], g["topic"]) for g in got] == [("train0", "biology")]
     assert w.near_openings("t1", "How a bill becomes law", [quote[0], quote[1]]) == []
     assert w.near_openings("t1", "A subject nobody mapped", [quote[0]]) is None  # unknown is said, not passed as clean
+
+
+# ---- round 3: numbers, sentence length and questions follow the teacher's counts
+def test_number_style_is_counted_from_text():
+    text = "We have two dogs and 3 cats, about 25 birds in 1789, or 40% of them. " * 10
+    got = w.number_style([text])
+    assert got["digits"] == pytest.approx(1000 * 4 / 16)
+    assert got["small_in_words"] == 0.5  # "two" against "3"
+    assert got["large_in_digits"] == 1.0
+    assert got["percent"] == "%"
+    assert w.number_style(["ninety percent of twelve people " * 10])["large_in_digits"] == 0
+    assert w.number_style(["ninety percent of twelve people " * 10])["percent"] == "percent"
+
+
+REAL = {"mean": 20, "spread": [5, 15, 40], "questions": 5, "fillers": 12, "doubled words": 10, "and_so": 0.3, "marks": {},
+        "numbers": {"digits": 15, "small_in_words": 0.7, "large_in_digits": 0.95, "percent": "%"}}
+
+
+def test_c2_targets_leave_out_fillers_and_doubled_words():
+    c2, e2, e = w.target_block(REAL, "C2"), w.target_block(REAL, "E2"), w.target_block(REAL)
+    for block in (c2, e2):
+        assert "average 20 words" in block and "2 question(s)" in block and "6 number(s) in digits" in block
+    assert "filler" not in c2 and "said twice" not in c2 and "Punctuation" not in c2
+    assert "filler" in e2 and "in digits" not in e
+
+
+def test_off_target_measures_distance_outside_the_bands():
+    def lesson(n_q, n_digits):
+        ss = ["word " * 19 + "end"] * 50
+        ss = [x + ("?" if i < n_q else ".") for i, x in enumerate(ss)]
+        return " ".join(ss).replace("word", "7", n_digits)
+    assert w.off_target(lesson(5, 15), REAL) == 0
+    assert w.off_target(lesson(6, 17), REAL) == 0  # inside 30%
+    assert w.off_target(lesson(10, 15), REAL) == pytest.approx(0.7)
+    assert w.off_target(lesson(5, 30), REAL) > w.off_target(lesson(5, 22), REAL) > 0
+
+
+def test_candidates_are_ordered_by_the_whole_lesson_so_far(monkeypatch):
+    plain = " ".join(["one two three four five six seven eight nine ten and then some more words come along here okay."] * 20)
+    asks = plain.replace("okay.", "okay?", 2)
+    monkeypatch.setattr(w, "ask", lambda s, u, m, i: [plain, asks][i])
+    ranker = type("R", (), {"rank": lambda self, x: ([0, 1], [2, 1])})()
+    real = {**REAL, "numbers": {**REAL["numbers"], "digits": 0}}
+    pick = lambda so_far: w.write_passage("s", "u", "m", [], 2, ranker, real, "C2", so_far)[0]  # noqa: E731
+    assert pick("") == asks  # no questions yet: the one that asks goes first although the reranker prefers the other
+    assert pick(plain.replace("okay.", "okay?", 4)) == plain  # enough already
+
+
+def test_no_plan_ablation_hides_content_but_keeps_the_beats():
+    full, bare = w.build_user("T", plan(), 0, ""), w.build_user("T", plan(), 0, "", content=False)
+    assert "goal0" in full and "F1" in full
+    assert "goal0" not in bare and "F1" not in bare and "[hook]" in bare

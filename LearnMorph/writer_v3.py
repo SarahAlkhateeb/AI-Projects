@@ -10,6 +10,10 @@ Every arm shares one code path and one lesson plan per teacher and topic. They d
   C       B with N candidates per passage, reranked by a non-LLM scorer that eval/v2 does not report
   D       C, then a second pass that puts back measured features of speech
   E       C with the teacher's measured surface figures as targets in the prompt and a filter on candidates
+  C2      C with counted targets for sentence length, questions and numbers only; candidates that keep the whole
+          lesson near those three figures go first
+  E2      E with the number target added and the same ordering of candidates as C2
+  E2-noplan  E2 without the content plan: beat labels only, no goals, examples or facts
 
 Stages: segment train videos -> move grammar (every number computed in code) -> plan -> passages.
 The corpus is read only through tools/corpus/load.py, TRAIN split only (plus distractor educators for the
@@ -46,6 +50,7 @@ SONNET, OPUS = "claude-sonnet-5-6", "claude-opus-5-6"
 PRICES = {SONNET: (2.0, 10.0, 2.5, 0.10), OPUS: (4.0, 20.0, 5.0, 0.20)}
 MAX_USD = float(os.getenv("LM_WS6_MAX_USD", "13"))  # writer only; the scoring controls are paid separately
 N_PASSAGES, PASSAGE_WORDS = 3, 400
+RERANKED = ("C", "D", "E", "C2", "E2", "E2-noplan")
 CONTEXT_WORDS, MAX_LIFT = 3000, 10
 # Train videos close enough to a topic to leak content: never shown to the writer for that topic.
 TOO_CLOSE = {"vaccine": ("Virus", "Bacteria"), "becomes law": ("Electoral",),
@@ -303,15 +308,18 @@ def build_system(ctx, pairs):
         "the spoken words: no headings, labels, stage directions or notes.")
 
 
-def build_user(topic, plan, k, so_far):
+def build_user(topic, plan, k, so_far, content=True):
     beats = [f"passage {i + 1}{' <- write this one now' if i == k else ''}: "
-             + " | ".join(f"[{b['beat']}] {b['goal']} ({b['example_or_picture']})" for b in p["beats"])
+             + " | ".join(f"[{b['beat']}]" + (f" {b['goal']} ({b['example_or_picture']})" if content else "")
+                          for b in p["beats"])
              for i, p in enumerate(plan["passages"])]
     where = ("This is the very start of the lesson." if k == 0 else
              "It continues straight on from the last words above: no re-introduction, no recap.")
     end = "The lesson ends with this passage." if k == N_PASSAGES - 1 else "Stop where the next passage can carry on."
-    return (f"Subject of the new lesson: {topic}\n\nContent plan (what to say, not how to say it):\n" + "\n".join(beats)
-            + "\n\nFacts to stay consistent with:\n- " + "\n- ".join(plan["facts"])
+    return (f"Subject of the new lesson: {topic}\n\n"
+            + ("Content plan (what to say, not how to say it):\n" if content else
+               "Order of beats (you choose the content; every fact must be correct):\n") + "\n".join(beats)
+            + ("\n\nFacts to stay consistent with:\n- " + "\n- ".join(plan["facts"]) if content else "")
             + (f"\n\nThe lesson so far:\n<so_far>\n{so_far}\n</so_far>" if so_far else "")
             + f"\n\nWrite passage {k + 1} of {N_PASSAGES}, about {PASSAGE_WORDS - 30} words. {where} {end}")
 
@@ -407,8 +415,48 @@ def surface(text):
             "and_so": sum(bool(re.match(r"(and|so)\b", s, re.I)) for s in ss) / len(ss)}
 
 
-def target_block(real):
-    """Arm E: the teacher's figures, scaled to one passage. Numbers only."""
+SMALL_WORDS = r"\b(two|three|four|five|six|seven|eight|nine)\b"
+LARGE_WORDS = (r"\b(ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|"
+               r"fifty|sixty|seventy|eighty|ninety)\b")
+
+
+def number_style(texts):
+    """How numbers are written: words holding a digit per 1,000 words, and which numbers are spelled out."""
+    text = " ".join(texts)
+    digits = [w for w in text.split() if re.search(r"\d", w)]
+    small = sum(bool(re.fullmatch(r"\W*[2-9]\W*", w)) for w in digits)
+    large = sum(bool(re.search(r"\d\d", w)) for w in digits)
+    small_words, large_words = (len(re.findall(p, text, re.I)) for p in (SMALL_WORDS, LARGE_WORDS))
+    return {"digits": 1000 * len(digits) / len(text.split()), "small_in_words": small_words / max(small + small_words, 1),
+            "large_in_digits": large / max(large + large_words, 1),
+            "percent": "%" if text.count("%") >= len(re.findall(r"\bpercent\b", text)) else "percent"}
+
+
+def number_block(real):
+    n = real["numbers"]
+    return (f" About {n['digits'] * PASSAGE_WORDS / 1000:.0f} number(s) in digits in the whole passage, counting every "
+            "repeat: keep the few figures the explanation needs and leave the plan's other figures out. Of the numbers "
+            f"from two to nine, {n['small_in_words']:.0%} are written as words; of those from ten up, "
+            f"{n['large_in_digits']:.0%} are in digits. Percentages are written with {n['percent']}.")
+
+
+def off_target(text, real):
+    """How far a text lies outside the bands around the teacher's figures (15% for sentence length, 30% for the
+    question and number rates), summed. 0 = inside all three."""
+    s = surface(text)
+    pairs = ((s["mean"], real["mean"], 0.15), (s["questions"], real["questions"], 0.3),
+             (number_style([text])["digits"], real["numbers"]["digits"], 0.3))
+    return sum(max(0, (abs(x / t - 1) if t else x) - tol) for x, t, tol in pairs)
+
+
+def target_block(real, arm="E"):
+    """The teacher's figures, scaled to one passage. Numbers only. C2 gets sentence length, questions and numbers."""
+    if arm == "C2":
+        q = real["questions"] * PASSAGE_WORDS / 1000
+        return (f"\n\nCounted in this speaker's real transcripts, and wanted in this passage: sentences average "
+                f"{real['mean']:.0f} words (one in ten under {real['spread'][0]}, half under {real['spread'][1]}, one in "
+                f"ten over {real['spread'][2]}), and the long ones chain clause to clause; {q:.0f} question(s) in the "
+                f"whole passage.{number_block(real)}")
     n = {k: real[k] * PASSAGE_WORDS / 1000 for k in ("questions", "fillers", "doubled words")}
     return (f"\n\nCounted in this speaker's real transcripts, and wanted in this passage: sentences average "
             f"{real['mean']:.0f} words (one in ten under {real['spread'][0]}, half under {real['spread'][1]}, one in ten "
@@ -416,7 +464,7 @@ def target_block(real):
             f"the whole passage; {n['fillers']:.0f} filler(s) (um, you know, kind of, sort of, I mean); "
             f"{n['doubled words']:.0f} place(s) where a word is said twice in a row; {real['and_so']:.0%} of sentences "
             "open with And or So. Punctuation is only . , ? and apostrophes" + "".join(
-                f", plus {m} about {rate * PASSAGE_WORDS / 1000:.0f} time(s)" for m, rate in real["marks"].items()) + ".")
+                f", plus {m} about {rate * PASSAGE_WORDS / 1000:.0f} time(s)" for m, rate in real["marks"].items()) + "." + (number_block(real) if arm != "E" else ""))
 
 
 def caption_marks(text, marks):
@@ -433,16 +481,19 @@ def caption_marks(text, marks):
     return re.sub(r",\s*([,.?])", r"\1", text)
 
 
-def write_passage(system, user, model, sources, n, reranker, real=None):
-    """n = 1: first candidate that passes the checks. n > 1: best-ranked one that does; with `real` figures,
-    candidates within 20% of the teacher's mean sentence length go ahead of the rest."""
+def write_passage(system, user, model, sources, n, reranker, real=None, arm="E", so_far=""):
+    """n = 1: first candidate that passes the checks. n > 1: best-ranked one that does. With `real` figures, arm E
+    puts candidates within 20% of the teacher's mean sentence length first; C2 and E2 put first those that leave the
+    lesson so far closest to the teacher's bands (off_target)."""
     first = ask(system, user, model, 0)  # alone, so the others read the prompt cache
     if n > 1:
         with ThreadPoolExecutor(n - 1) as ex:
             texts = [first, *ex.map(lambda i: ask(system, user, model, i), range(1, n))]
-        texts = [caption_marks(t, real["marks"]) for t in texts] if real else texts
+        texts = [caption_marks(t, real["marks"]) for t in texts] if real and arm != "C2" else texts
         order, scores = reranker.rank(texts)
-        if real:
+        if real and arm != "E":
+            order.sort(key=lambda i: round(off_target(f"{so_far}\n\n{texts[i]}", real), 3))
+        elif real:
             order.sort(key=lambda i: abs(surface(texts[i])["mean"] / real["mean"] - 1) > 0.2)  # stable
     else:
         texts, order, scores = [first], [0], [None]
@@ -488,18 +539,19 @@ def slug(topic):
 
 def write_lesson(teacher, topic, arm, out, c_model=SONNET, n_cand=4, reranker=None):
     model = {"F": SONNET, "B": SONNET, "B-opus": OPUS}.get(arm, c_model)
-    n = n_cand if arm in ("C", "D", "E") else 1
+    n = n_cand if arm in RERANKED else 1
     docs = train_docs(teacher)
     sources = [d["text"] for d in docs]
     ctx, pairs, plan = context(teacher, topic, arm), contrast_pairs(teacher, topic), make_plan(teacher, topic)
     system, passages = build_system(ctx, pairs), []
-    real = {**surface(" ".join(sources)), "marks": used_marks(sources)} if arm == "E" else None
+    real = ({**surface(" ".join(sources)), "marks": used_marks(sources), "numbers": number_style(sources)}
+            if arm in ("E", "C2", "E2", "E2-noplan") else None)
     openings = [o for b in move_grammar(teacher)["beats"].values() for o in b.get("verbatim_openings", [])]
     near = near_openings(teacher, topic, [*openings, *(a for a, _ in pairs), *(t for _, t in ctx)])
     for k, p in enumerate(plan["passages"]):
         so_far = "\n\n".join(x["text"] for x in passages)
-        user = build_user(topic, plan, k, so_far) + (target_block(real) if real else "")
-        text, info = write_passage(system, user, model, sources, n, reranker, real)
+        user = build_user(topic, plan, k, so_far, arm != "E2-noplan") + (target_block(real, arm) if real else "")
+        text, info = write_passage(system, user, model, sources, n, reranker, real, arm, so_far)
         passages.append({"i": k + 1, "beats": p["beats"], "text": text, **info})
     issues = [{"passage": p["i"], "problem": b} for p in passages for b in p["issues"][p["picked"]]]
     if arm == "D":  # after the whole lesson is chosen, so D and C share every earlier step
@@ -530,9 +582,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--teacher", nargs="+", required=True)
     ap.add_argument("--topic", nargs="+", required=True)
-    ap.add_argument("--arm", nargs="+", required=True, choices=["F", "B", "B-opus", "C", "D", "E"])
+    ap.add_argument("--arm", nargs="+", required=True, choices=["F", "B", "B-opus", *RERANKED])
     ap.add_argument("--out", default=str(RUN / "scripts"))
-    ap.add_argument("--c-model", default=SONNET, choices=list(PRICES), help="writer for arms C, D and E")
+    ap.add_argument("--c-model", default=SONNET, choices=list(PRICES), help="writer for the reranked arms")
     ap.add_argument("--candidates", type=int, default=4)
     ap.add_argument("--allow-failed", action="store_true", help="exit 0 even if a shipped passage failed its checks")
     a = ap.parse_args()
@@ -544,7 +596,7 @@ def main():
     pairs = [(t, topic) for t in a.teacher for topic in a.topic]
     with ThreadPoolExecutor(5) as ex:  # shared stages first, so that arms never pay for them twice
         list(ex.map(lambda x: (make_plan(*x), contrast_pairs(*x)), pairs))
-        rr = {t: Reranker(t) for t in a.teacher} if {"C", "D", "E"} & set(a.arm) else {}
+        rr = {t: Reranker(t) for t in a.teacher} if set(RERANKED) & set(a.arm) else {}
         failed = 0
         for arm in a.arm:  # arm by arm: D reads C's cached candidates
             failed += sum(map(bool, ex.map(
