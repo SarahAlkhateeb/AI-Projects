@@ -1,0 +1,52 @@
+{
+  "model": "gemini-nano-banana-3",
+  "cap": 8,
+  "packs": {
+    "geometric-morph": {
+      "art_direction": "Flat geometric illustration built only from simple circles, rounded rectangles and smooth curves, like cut paper shapes lit from within. A deep navy-ink background (#10131C) fills the whole frame edge to edge. Strictly limited palette: coral red (#FF7A6B), periwinkle blue (#6FA8FF), amber (#FFD166) and warm off-white (#F2EFE6). Soft inner glow, very subtle grain, no outlines, no photorealism, no 3D render. Minimal, calm, with generous empty dark space.",
+      "images": [
+        {
+          "key": "gm_hero",
+          "aspect": "16:9",
+          "size": "2K",
+          "subject": "One stylised heart made of two interlocking rounded halves: the half on the viewer's left is periwinkle blue, the half on the right is coral red, with a thin warm off-white seam between them. Two short rounded vessels curve out of the top. The heart sits in the right third of the frame, vertically centred, softly glowing. The entire left half of the frame is empty dark background with nothing in it."
+        },
+        {
+          "key": "gm_fish_panel",
+          "aspect": "1:1",
+          "size": "1K",
+          "subject": "One simple stylised fish seen from the side, swimming to the left, built from a few rounded geometric shapes in warm off-white and periwinkle blue. A single small coral red heart shape glows inside its body just behind the gills. The fish is centred and fills about two thirds of the frame, with empty dark background around it."
+        },
+        {
+          "key": "gm_loops",
+          "aspect": "1:1",
+          "size": "1K",
+          "subject": "Two smooth ribbons of light flowing side by side in one figure-eight loop: one ribbon periwinkle blue, the other coral red. They run parallel, never touch and never blend. The top loop of the figure-eight is small, the bottom loop is large. Centred, with empty dark background around it."
+        }
+      ]
+    },
+    "digital-blackboard": {
+      "art_direction": "A hand-drawn chalk pastel drawing on a pure black board. The background is solid black (#0A0A0B) and fills the whole frame edge to edge. Loose, confident chalk strokes with visible chalk grain and a little smudging, drawn quickly by hand, slightly imperfect. Bright chalk colours only: sky blue (#63C7FF), rose red (#FF6F7D), yellow (#FFE14D) and chalk white. Line drawing with light chalk shading, no photorealism, no frame or border, no chalkboard tray, no hands, no chalk sticks.",
+      "images": [
+        {
+          "key": "bb_hero",
+          "aspect": "16:9",
+          "size": "2K",
+          "subject": "One simple heart drawn in two halves: the half on the viewer's left is shaded in sky blue chalk, the half on the right in rose red chalk, with a white chalk line between them. Two short vessels curve out of the top. The heart sits in the right third of the frame, vertically centred. The entire left half of the frame is empty black board with nothing in it."
+        },
+        {
+          "key": "bb_fish_panel",
+          "aspect": "1:1",
+          "size": "1K",
+          "subject": "One simple fish seen from the side, swimming to the left, drawn in white chalk outline with a few sky blue chalk strokes. A single small rose red heart is drawn inside its body just behind the gills. The fish is centred and fills about two thirds of the frame, with empty black board around it."
+        },
+        {
+          "key": "bb_loops",
+          "aspect": "1:1",
+          "size": "1K",
+          "subject": "Two chalk lines flowing side by side in one figure-eight loop: one line sky blue, the other rose red. They run parallel, never touch and never blend. The top loop of the figure-eight is small, the bottom loop is large. Centred, with empty black board around it."
+        }
+      ]
+    }
+  }
+}

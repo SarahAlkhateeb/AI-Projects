@@ -1,0 +1,19 @@
+{
+  "canvas": {
+    "background": "#0A0A0B",
+    "texture": "board",
+    "palette": [
+      { "hex": "#F5F2E8", "role": "ink" },
+      { "hex": "#63C7FF", "role": "cool" },
+      { "hex": "#FF6F7D", "role": "warm" },
+      { "hex": "#FFE14D", "role": "accent" },
+      { "hex": "#8FE388", "role": "support" },
+      { "hex": "#A9A59B", "role": "muted" }
+    ]
+  },
+  "build": { "mode": "drawn_live", "new_elements_per_min": 30, "accumulates": true },
+  "attention": ["pen_cursor", "colour_switch", "retrace"],
+  "rhythm": { "wpm": 160, "pause_s": 0.35, "visual_lead_s": 0, "still_hold_p95_s": 3 },
+  "text": { "onscreen_words_median": 6, "text_narration_overlap": 0.7 },
+  "evidence": []
+}

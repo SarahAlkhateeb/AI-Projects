@@ -1,0 +1,218 @@
+/**
+ * Audio-first compiler: scene spec + style pack + TTS character timings -> a timeline in frames.
+ * Every event frame comes from the timestamp of its anchor phrase. Nothing here guesses seconds.
+ * Pure (no fs, no DOM): used by the CLI scripts, the gate, and the web build.
+ */
+import { z } from "zod";
+import { CheckpointProps, DrawBoardProps, IllustrationProps, MorphObjectProps, SceneSpec, StylePack, TEMPLATE_ACTIONS, TEMPLATE_PROPS, issuesOf } from "./schema";
+import type { Checkpoint, Mark, Scene, SceneEvent, TemplateName } from "./schema";
+import { resolveStates, type Resolved } from "./morph";
+
+export type Alignment = { characters: string[]; starts: number[]; ends: number[] };
+export type AudioMeta = { text: string; duration_s: number; src: string; alignment: Alignment; silences?: [number, number][] };
+export type CompiledEvent = SceneEvent & { t_anchor: number; frame: number };
+export type AudioSeg = { from: number; trimBefore: number; duration: number };
+export type CompiledScene = Omit<Scene, "events"> & {
+  from: number; duration: number; fadeOut: boolean; fadeIn: boolean;
+  audio: { src: string; segments: AudioSeg[] };
+  events: CompiledEvent[];
+  /** Narration in short phrases with the frames they are spoken in. */
+  captions: { from: number; to: number; text: string }[];
+  cp?: Checkpoint & { pauseFrame: number; holdFrames: number; resumeFrame: number };
+};
+export type Mode = "web" | "video";
+export type Compiled = {
+  id: string; title?: string; pack_name: string; mode: Mode; fps: number; width: number; height: number; durationInFrames: number;
+  pack: StylePack; scenes: CompiledScene[]; assets: Record<string, string>;
+  stats: { narration_words: number; speech_s: number; wpm: number; events: number; events_per_min: number; max_event_offset_s: number };
+};
+
+export const FPS = 30;
+/** Silence before the first word of a scene, so an event with a visual lead never lands before frame 0. */
+export const HEAD_S = 0.3;
+const FADE = 8;
+/** Minimum time a scene stays up after its last visual event starts. */
+export const MIN_HOLD_S = 1.5;
+
+export const wordsOf = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+
+function occurrences(text: string, phrase: string) {
+  const out: number[] = []; for (let i = text.indexOf(phrase); i >= 0; i = text.indexOf(phrase, i + 1)) out.push(i); return out;
+}
+
+/** Marks visible at the start of a scene: everything drawn and not erased along its `continues` chain. */
+export function chainOf(scenes: Pick<Scene, "id" | "props" | "template">[], scene: Pick<Scene, "id" | "props" | "template">) {
+  const chain: typeof scenes = []; let cur = scene;
+  for (let guard = 0; guard < 50; guard++) {
+    const prevId = (cur.props as any)?.continues; if (!prevId) break;
+    const prev = scenes.find((s) => s.id === prevId); if (!prev) break;
+    chain.unshift(prev); cur = prev;
+  }
+  return chain;
+}
+export function carriedMarks(chain: { props: any; events: { action: string; target: string }[] }[]): Mark[] {
+  let live: Mark[] = [];
+  for (const s of chain) {
+    live = [...live, ...((s.props.marks ?? []) as Mark[])];
+    const erased = new Set(s.events.filter((e) => e.action === "erase").map((e) => e.target));
+    live = live.filter((m) => !erased.has(m.id));
+    const swings = (id: string) => s.events.filter((e) => e.action === "swing" && e.target === id).length;
+    live = live.map((m) => (m.kind === "hinge" && swings(m.id) % 2 ? { ...m, start: m.start === "open" ? "shut" : "open" } : m));
+  }
+  return live;
+}
+/** Final morph state of a chain of morph_object scenes (the last `morph` target), plus every state known so far. */
+export function carriedState(chain: { props: any; events: { action: string; target: string }[] }[]) {
+  let known: Record<string, Resolved> = {}; let last: Resolved | null = null;
+  for (const s of chain) {
+    known = resolveStates(s.props.states ?? [], known).states;
+    for (const e of s.events) if (e.action === "morph" && known[e.target]) last = known[e.target];
+  }
+  return { known, last };
+}
+
+/** Parse the props of one scene with its template's strict schema. */
+export function parseProps(scene: Pick<Scene, "template" | "props">) {
+  return (TEMPLATE_PROPS[scene.template as TemplateName] as z.ZodType).safeParse(scene.props);
+}
+
+/** Every picture asset a scene's props refer to. */
+export function imageKeys(props: any): string[] {
+  return [props.image, props.reveal_image, ...((props.marks ?? []) as Mark[]).map((m) => (m.kind === "picture" ? m.image : undefined))].filter((k): k is string => !!k);
+}
+/** Split narration into caption phrases at punctuation; never across `cut` (the checkpoint pause), about 9 words unless the clause is nearly over. */
+export function phrases(text: string, cut = -1): [number, number][] {
+  const out: [number, number][] = []; let start = 0;
+  const push = (end: number) => { if (text.slice(start, end).trim()) out.push([start + (text.slice(start, end).length - text.slice(start, end).trimStart().length), end]); start = end; };
+  for (let i = 0; i < text.length; i++) {
+    if (i === cut) push(i);
+    if (text[i] !== " ") continue;
+    const n = wordsOf(text.slice(start, i)).length; const prev = text[i - 1];
+    if (/[.?!:]/.test(prev) || (/[,;]/.test(prev) && n >= 4) || (n >= 9 && wordsOf(text.slice(i).split(/[.?!:,;]/)[0]).length > 3)) push(i);
+  }
+  push(text.length); return out;
+}
+
+/** Static checks that need no audio: schema, unknown props, targets, anchors present exactly once. */
+export function validateSpec(rawSpec: unknown, rawPack: unknown, assets: Record<string, string>): { spec?: SceneSpec; pack?: StylePack; issues: string[] } {
+  const issues: string[] = [];
+  const ps = SceneSpec.safeParse(rawSpec); const pp = StylePack.safeParse(rawPack);
+  if (!ps.success) issues.push(...issuesOf(ps.error, "spec"));
+  if (!pp.success) issues.push(...issuesOf(pp.error, "style_pack"));
+  if (!ps.success || !pp.success) return { issues };
+  const spec = ps.data; const pack = pp.data;
+  for (const need of ["ink", "cool", "warm", "accent", "muted", "support"]) if (!pack.canvas.palette.some((p) => p.role === need)) issues.push(`style_pack: palette has no "${need}" role`);
+  const seen = new Set<string>();
+  spec.scenes.forEach((sc, si) => {
+    const W = `scene ${sc.id}`;
+    if (seen.has(sc.id)) issues.push(`${W}: duplicate scene id`); seen.add(sc.id);
+    const pr = parseProps(sc);
+    if (!pr.success) { issues.push(...issuesOf(pr.error, `${W}.props`)); return; }
+    const props: any = pr.data; sc.props = props;
+    const isCp = sc.template === "checkpoint";
+    if (isCp !== !!sc.checkpoint) issues.push(`${W}: ${isCp ? "checkpoint template needs a checkpoint block" : "only the checkpoint template may carry a checkpoint block"}`);
+    for (const k of imageKeys(props)) if (!assets[k]) issues.push(`${W}: image asset "${k}" not found`);
+    // continues
+    let prior: Mark[] = []; let knownStates: Record<string, Resolved> = {};
+    if (props.continues) {
+      const prev = spec.scenes.slice(0, si).find((s) => s.id === props.continues);
+      if (!prev) issues.push(`${W}: continues "${props.continues}" is not an earlier scene`);
+      else if (prev.template !== sc.template) issues.push(`${W}: continues a ${prev.template} scene but is ${sc.template}`);
+      else { const chain = chainOf(spec.scenes, sc) as any[]; prior = carriedMarks(chain); knownStates = carriedState(chain).known; }
+    }
+    const marks: Mark[] = props.marks ?? [];
+    const ids = new Set<string>();
+    for (const m of [...prior, ...marks]) { if (ids.has(m.id)) issues.push(`${W}: mark id "${m.id}" is used twice (including carried marks)`); ids.add(m.id); }
+    let states: Record<string, Resolved> = {};
+    if (sc.template === "morph_object") { const r = resolveStates(props.states, knownStates); states = r.states; issues.push(...r.issues.map((i) => `${W}: ${i}`)); }
+    const partIds = new Set(Object.values(states).flatMap((s) => Object.keys(s.parts)));
+    // events
+    const allowed = TEMPLATE_ACTIONS[sc.template as TemplateName];
+    const at = (phrase: string, what: string) => {
+      const occ = occurrences(sc.narration, phrase);
+      if (occ.length === 0) issues.push(`${W}: ${what} "${phrase}" is missing from the narration`);
+      else if (occ.length > 1) issues.push(`${W}: ${what} "${phrase}" occurs ${occ.length} times in the narration; use a longer phrase`);
+      return occ.length === 1 ? occ[0] : -1;
+    };
+    const drawAt = new Map<string, number>();
+    const resumeIdx = sc.checkpoint ? at(sc.checkpoint.resume_phrase, "resume_phrase") : -1;
+    for (const e of sc.events) {
+      const idx = at(e.anchor_phrase, "anchor_phrase");
+      if (!allowed.includes(e.action)) { issues.push(`${W}: action "${e.action}" is not supported by ${sc.template}`); continue; }
+      if (e.action === "morph") { if (!states[e.target]) issues.push(`${W}: morph target "${e.target}" is not a state`); }
+      else if (e.action === "show") {
+        if (!["image", "prompt", "options"].includes(e.target)) issues.push(`${W}: show target must be image, prompt or options`);
+        if (resumeIdx >= 0 && idx >= resumeIdx) issues.push(`${W}: "${e.target}" must be shown before the resume phrase`);
+      } else if (e.action === "draw") {
+        if (!marks.some((m) => m.id === e.target)) issues.push(`${W}: draw target "${e.target}" is not a mark of this scene`);
+        if (drawAt.has(e.target)) issues.push(`${W}: mark "${e.target}" is drawn twice`);
+        drawAt.set(e.target, idx);
+      } else {
+        const okMark = ids.has(e.target); const okPart = e.action === "emphasize" && partIds.has(e.target);
+        if (!okMark && !okPart) issues.push(`${W}: ${e.action} target "${e.target}" does not exist`);
+        if (e.action === "swing" && !marks.some((m) => m.id === e.target && m.kind === "hinge") && !prior.some((m) => m.id === e.target && m.kind === "hinge")) issues.push(`${W}: swing target "${e.target}" is not a hinge`);
+        if (okMark && marks.some((m) => m.id === e.target) && (drawAt.get(e.target) ?? Infinity) > idx) issues.push(`${W}: ${e.action} of "${e.target}" comes before it is drawn`);
+      }
+    }
+    for (const m of marks) if (!drawAt.has(m.id)) issues.push(`${W}: mark "${m.id}" has no draw event (every visual needs an anchor phrase)`);
+    for (const m of marks) if (m.kind === "text") for (const o of m.on) if (!ids.has(o) && !partIds.has(o) && !(isCp && o === "cp_image")) issues.push(`${W}: text "${m.id}" is "on" unknown element "${o}"`);
+    if (sc.checkpoint) {
+      const cp = sc.checkpoint;
+      if (!cp.options.some((o) => o.id === cp.correct)) issues.push(`${W}: correct "${cp.correct}" is not an option`);
+      for (const t of ["image", "prompt", "options"]) if (!sc.events.some((e) => e.action === "show" && e.target === t)) issues.push(`${W}: checkpoint never shows "${t}"`);
+    }
+  });
+  return { spec, pack, issues };
+}
+
+/** Timeline. Throws if the audio does not match the narration: the caller must regenerate TTS. */
+export function compileLesson(a: { id: string; packName: string; spec: SceneSpec; pack: StylePack; audio: Record<string, AudioMeta>; assets: Record<string, string>; mode: Mode }): Compiled {
+  const { spec, pack, audio, mode } = a; const fps = FPS; const lead = pack.rhythm.visual_lead_s;
+  const head = Math.round(HEAD_S * fps); const tail = Math.round(pack.rhythm.pause_s * fps);
+  let from = 0; let speech = 0; let nWords = 0; let nEvents = 0; let maxOff = 0;
+  const scenes: CompiledScene[] = spec.scenes.map((sc, si) => {
+    const au = audio[sc.id]; if (!au) throw new Error(`scene ${sc.id}: no audio. Run the tts step.`);
+    const al = au.alignment; const joined = al.characters.join("");
+    if (au.text !== sc.narration || joined !== sc.narration) throw new Error(`scene ${sc.id}: audio was generated for different text. Re-run the tts step.`);
+    const lastEnd = al.ends[al.ends.length - 1];
+    // the clip usually ends in silence; stop the scene shortly after the last word instead
+    const trailing = (au.silences ?? []).find(([, e0]) => e0 >= au.duration_s - 0.05);
+    const audioFrames = Math.ceil(Math.min(au.duration_s, lastEnd + 0.25, trailing ? trailing[0] + 0.2 : Infinity) * fps);
+    speech += lastEnd - al.starts[0]; nWords += wordsOf(sc.narration).length;
+    const tOf = (phrase: string) => { const occ = occurrences(sc.narration, phrase); if (occ.length !== 1) throw new Error(`scene ${sc.id}: anchor "${phrase}" must occur exactly once`); return { idx: occ[0], t: al.starts[occ[0]] }; };
+    let cp: CompiledScene["cp"]; let split = 0; let hold = 0; let resumeIdx = Infinity;
+    const segments: AudioSeg[] = [];
+    if (sc.checkpoint) {
+      const r = tOf(sc.checkpoint.resume_phrase); resumeIdx = r.idx;
+      let k = r.idx - 1; while (k > 0 && /\s/.test(al.characters[k])) k--;
+      // cut in the middle of the measured silence that ends at the resume phrase; fall back to the character timings
+      const gap = (au.silences ?? []).filter(([s0, e0]) => e0 > r.t - 0.4 && e0 < r.t + 0.2 && s0 < r.t).sort((x, y) => y[1] - y[0] - (x[1] - x[0]))[0];
+      split = Math.round((gap ? (gap[0] + gap[1]) / 2 : (al.ends[k] + r.t) / 2) * fps);
+      hold = mode === "video" ? Math.round(sc.checkpoint.think_s * fps) : 0;
+      cp = { ...sc.checkpoint, pauseFrame: head + split, holdFrames: hold, resumeFrame: head + split + hold };
+      segments.push({ from: head, trimBefore: 0, duration: split }, { from: head + split + hold, trimBefore: split, duration: audioFrames - split });
+    } else segments.push({ from: head, trimBefore: 0, duration: audioFrames });
+    const events: CompiledEvent[] = sc.events.map((e) => {
+      const { idx, t } = tOf(e.anchor_phrase); const after = idx >= resumeIdx;
+      let frame = Math.max(0, Math.round((HEAD_S + t - lead) * fps)) + (after ? hold : 0);
+      if (after && cp) frame = Math.max(frame, cp.resumeFrame);
+      const shown = (frame - (after ? hold : 0)) / fps - HEAD_S; // time on the audio clock
+      maxOff = Math.max(maxOff, Math.abs(shown - t)); nEvents++;
+      return { ...e, t_anchor: t, frame };
+    }).sort((x, y) => x.frame - y.frame);
+    const capFrame = (i: number) => Math.round((HEAD_S + al.starts[i]) * fps) + (i >= resumeIdx ? hold : 0);
+    const ph = phrases(sc.narration, sc.checkpoint ? resumeIdx : -1);
+    const captions = ph.map(([a0, b0], i) => ({ from: i ? capFrame(a0) : 0, to: i + 1 < ph.length ? capFrame(ph[i + 1][0]) : Infinity, text: sc.narration.slice(a0, b0).trim() }));
+    // whatever lands on the last words still gets time on screen before the cut
+    const lastEvent = events.length ? events[events.length - 1].frame : 0;
+    const duration = Math.max(head + audioFrames + hold + tail, lastEvent + Math.round(MIN_HOLD_S * fps));
+    const next = spec.scenes[si + 1]; const nextContinues = !!next && (next.props as any).continues === sc.id;
+    const out: CompiledScene = { ...sc, from, duration, fadeIn: !(sc.props as any).continues || spec.scenes[si - 1]?.id !== (sc.props as any).continues, fadeOut: !nextContinues, audio: { src: au.src, segments }, events, captions: captions.map((c) => ({ ...c, to: Math.min(c.to, duration) })), cp };
+    from += duration; return out;
+  });
+  const total = from;
+  return { id: a.id, title: spec.title, pack_name: a.packName, mode, fps, width: 1920, height: 1080, durationInFrames: total, pack, scenes, assets: a.assets,
+    stats: { narration_words: nWords, speech_s: +speech.toFixed(2), wpm: Math.round(nWords / (speech / 60)), events: nEvents, events_per_min: +(nEvents / (total / fps / 60)).toFixed(1), max_event_offset_s: +maxOff.toFixed(3) } };
+}
+export const SCENE_FADE = FADE;
+export { CheckpointProps, DrawBoardProps, IllustrationProps, MorphObjectProps };
