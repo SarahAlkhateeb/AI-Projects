@@ -26,6 +26,8 @@ import sys
 import time
 from pathlib import Path
 
+import runmeta
+
 HERE = Path(__file__).parent
 REMOTION = HERE / "remotion"
 WRITER = os.getenv("LM_WRITER_MODEL", "claude-sonnet-5-5")
@@ -60,7 +62,7 @@ def llm(system, user, model=WRITER, temperature=0.5, images=None, max_tokens=800
     """Raw Messages API via urllib — works wherever api.anthropic.com is reachable, no SDK needed."""
     import urllib.error
     import urllib.request
-    key = os.environ.get("ANTHROPIC_API_KEY") or sys.exit("ANTHROPIC_API_KEY not set")
+    key = runmeta.api_key()
     content = [{"type": "text", "text": user}]
     for p in images or []:
         content.insert(0, {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
@@ -76,6 +78,7 @@ def llm(system, user, model=WRITER, temperature=0.5, images=None, max_tokens=800
         try:
             with urllib.request.urlopen(req, timeout=300) as r:
                 data = json.load(r)
+            runmeta.record(payload["model"], data)
             return "".join(b["text"] for b in data["content"] if b["type"] == "text")
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:400]
@@ -362,6 +365,8 @@ def main():
     ap.add_argument("--no-judge", action="store_true", help="with --render-only: skip the vision QA loop")
     a = ap.parse_args()
     run = Path("runs") / a.run
+    if run.is_dir():  # a missing run exits below with its own message; don't create it here
+        runmeta.start(run, a, {"writer": WRITER, "judge": JUDGE})
     for tool in ("ffmpeg", "ffprobe"):
         if not shutil.which(tool):
             sys.exit(f"{tool} not on PATH")

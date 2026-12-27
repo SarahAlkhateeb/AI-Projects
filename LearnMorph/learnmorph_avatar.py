@@ -5,7 +5,7 @@
 """
 LearnMorph avatar renderer: storyboard → HeyGen presenter clip per beat → PiP over the Remotion render → vision judge.
 
-For teachers whose visual profile has output_format == "avatar" (presenter-led, Khan-Academy-like).
+For teachers whose visual profile has output_format == "avatar" (presenter-led, lecturer-style).
 Runs AFTER learnmorph_video.py has written runs/<id>/storyboards/<teacher>.json (narration + durations).
 
     uv run learnmorph_avatar.py --run demo1 --teacher lecturer [--avatar-id X] [--voice-id Y] [--max-rounds 3]
@@ -29,7 +29,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from learnmorph_video import JUDGE, REMOTION, llm_json, log, loop, sh
+import runmeta
+from learnmorph_video import JUDGE, REMOTION, WRITER, llm_json, log, loop, sh
 
 # HeyGen REST API, verified 2026-11-05 against:
 #   https://docs.heygen.com/docs/create-video                    (generate, status polling, X-Api-Key, 720p free plan)
@@ -219,6 +220,7 @@ def main():
         if not f.exists():
             sys.exit(f"Missing {f}; run learnmorph_video.py --stop-after tts first")
     sb, theme = json.loads(sb_f.read_text()), json.loads(vis_f.read_text())
+    runmeta.start(run, a, {"writer": WRITER, "judge": JUDGE})
     if theme.get("output_format") != "avatar":
         log(run, f"[avatar:{a.teacher}] warning: visual profile output_format={theme.get('output_format')!r}, not 'avatar'")
     if any("audio" not in b for b in sb["beats"]):

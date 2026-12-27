@@ -41,13 +41,14 @@ from pathlib import Path
 import urllib.request
 import urllib.error
 
+import runmeta
+
 # --------------------------------------------------------------------------- config
 WRITER_MODEL = os.getenv("LM_WRITER_MODEL", "claude-sonnet-5-5")
 JUDGE_MODEL = os.getenv("LM_JUDGE_MODEL", "claude-sonnet-5-5")
 # Sonnet 5 thinks adaptively by default and can spend the whole output budget
 # thinking (stop_reason=max_tokens, no text). Low effort keeps that bounded.
 EFFORT = os.getenv("LM_EFFORT", "low")
-API_KEY = os.getenv("ANTHROPIC_API_KEY") or sys.exit("ANTHROPIC_API_KEY not set")
 
 
 # Optional response cache (set LM_CACHE_DIR): identical prompts return the stored reply, so reruns cost nothing.
@@ -103,12 +104,14 @@ def llm(system, user, model=WRITER_MODEL, temperature=0.7, max_tokens=6000):
 
 
 def _llm_uncached(payload, body):
+    key = runmeta.api_key()  # checked here, at the first real API call, not at import
     for attempt in range(4):
         req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, headers={
-            "x-api-key": API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"})
+            "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=300) as r:
                 data = json.load(r)
+            runmeta.record(payload["model"], data)
             return "".join(b["text"] for b in data["content"] if b["type"] == "text")
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:500]
@@ -206,7 +209,7 @@ def load_corpus(run, teacher, sources):
             try:
                 from youtube_transcript_api import YouTubeTranscriptApi
                 vid = re.search(r"(?:v=|youtu\.be/)([\w-]{11})", s).group(1)
-                t = " ".join(x["text"] for x in YouTubeTranscriptApi.get_transcript(vid))
+                t = " ".join(x.text for x in YouTubeTranscriptApi().fetch(vid))
                 texts.append({"source": s, "text": t})
             except Exception as e:
                 run.log(f"[corpus:{teacher}] could not fetch {s}: {e}")
@@ -679,6 +682,7 @@ def main():
     STYLE.update(cfg.get("style", {}))
     STYLE["honest_gate"] = STYLE["honest_gate"] or args.honest_gate
     run = Run(args.run, cfg)
+    runmeta.start(run.root, args, {"writer": WRITER_MODEL, "judge": JUDGE_MODEL, "gate": GATE_MODEL}, cfg)
     R = cfg.get("max_rounds", 3)
     teachers = list(cfg["teachers"])
 

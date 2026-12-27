@@ -9,24 +9,31 @@ readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Sarah Alkhateeb" }]
 
-# Runtime dependencies — start small, grow one step at a time so you
-# understand what each library does and why.
+# Runtime dependencies of the v2 pipeline (the root-level scripts).
 dependencies = [
-    # Step 1 — download YouTube videos. Actively maintained successor to youtube-dl.
+    # Reference-video download for the visual profile (learnmorph_video.py calls the `yt-dlp` CLI).
     "yt-dlp>=2025.1.0",
-    # Loads .env into os.environ so we never hard-code API keys.
-    "python-dotenv>=1.0.0",
-    "manim>=0.20.1",
     "anthropic>=0.107.0",
     "scenedetect>=0.7",
-    "google-generativeai>=0.8.6",
     "faster-whisper>=1.2.1",
     "onnxruntime<1.21",
     "google-genai>=2.10.0",
+    # tts_vm.py: local TTS engine and its wav writer.
+    "kokoro-onnx>=0.7.0",
+    "soundfile>=0.14.0",
+    # learnmorph.py: sources given as YouTube URLs. 1.2 removed get_transcript(); the code uses fetch().
+    "youtube-transcript-api>=1.2",
 ]
 
 # Optional extras — installed with `uv sync --extra <name>`.
 [project.optional-dependencies]
+# v1 Manim pipeline under legacy/ (read-only reference): `uv sync --extra legacy`.
+legacy = [
+    "manim>=0.20.1",
+    "google-generativeai>=0.8.6",
+    "python-dotenv>=1.0.0",
+]
+
 # Premium narration. The narrator auto-detects ElevenLabs (key + SDK) and falls
 # back to free macOS `say` otherwise, so this is opt-in: `uv sync --extra tts`.
 # Kept optional to keep the base env lean (the SDK is not needed for `say`).
@@ -44,19 +51,29 @@ dev = [
     "pytest>=8.0.0",
 ]
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+# Installed by default with `uv sync`, so `uv run pytest` works in a fresh clone.
+# (The `dev` extra above stays because check.sh calls `uv run --extra dev`.)
+[dependency-groups]
+dev = ["pytest>=8.0.0", "ruff>=0.6.0"]
 
-# Make sure hatch finds our package even though there's no src/ layout.
-[tool.hatch.build.targets.wheel]
-packages = ["learnmorph"]
+# The v2 pipeline is a set of root-level scripts, not an installable package
+# (the `learnmorph/` package only exists under legacy/), so there is nothing to build.
+[tool.uv]
+package = false
 
 # Ruff config — 100-char lines, sensible rule set.
 # Run with: `uv run ruff check .` and `uv run ruff format .`
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+# legacy/ is the read-only v1 reference; don't lint it.
+extend-exclude = ["legacy"]
+
+[tool.pytest.ini_options]
+norecursedirs = ["legacy", "runs", "remotion", "data", ".venv"]
+testpaths = ["tests"]
+# Root-level scripts are imported as modules by the tests.
+pythonpath = ["."]
 
 [tool.ruff.lint]
 # E,F = pycodestyle + pyflakes (the basics)

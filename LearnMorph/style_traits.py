@@ -1,9 +1,26 @@
 """Measurable style traits computed in code (no model): sentence length, fillers, hedges, restarts,
 sentence openers, conjunction joining, and per-1,000-word rates of countable habits and structural devices."""
+import json
 import re
 from pathlib import Path
 
-NAMES = re.compile(r"\bGrant\b|3Blue1Brown|(Khan|Con) Academy|\bSal\b", re.I)
+TEACHERS_DIR = Path(__file__).resolve().parent / "teachers"
+
+
+def load_mask_names(teachers_dir=TEACHERS_DIR):
+    """Regex for every teacher's names, from teachers/<teacher_id>.json {"display_names_to_mask": [...]}.
+    Names are literal, case-insensitive whole words; a space in a name also matches no space
+    ("Ada Lovelace" also masks "AdaLovelace"). Spellings that speech-to-text produces belong in the list."""
+    names = [n for f in sorted(Path(teachers_dir).glob("*.json"))
+             for n in json.loads(f.read_text())["display_names_to_mask"]]
+    if not names:
+        raise FileNotFoundError(f"no teacher names to mask: expected {teachers_dir}/<teacher_id>.json "
+                                'with {"display_names_to_mask": [...]}')
+    return re.compile("|".join(r"\b" + r"\s*".join(map(re.escape, n.split())) + r"\b"
+                               for n in sorted(names, key=len, reverse=True)), re.I)
+
+
+NAMES = load_mask_names()
 FILLERS = r"\b(um+|uh+|you know|kind of|sort of|i mean)\b"
 HEDGES = r"\b(maybe|probably|roughly|i think|in a sense|pretty much|essentially|basically|let'?s say)\b"
 RESTARTS = r"--|—|\s–\s|\b(\w+) \1\b|\b(actually|or rather|well, actually|sorry)\b"

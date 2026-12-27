@@ -20,7 +20,7 @@ import argparse, hashlib, json, math, os, random, re, sys
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root: learnmorph.py, style_traits.py
 import learnmorph as lm  # raw-urllib llm() and BEAT_TAXONOMY
 import style_traits as st
 
@@ -62,7 +62,7 @@ def judge(system, user):
 
 
 # ----------------------------------------------------------------------------- text prep
-NAMES = re.compile(r"\bGrant\b|3Blue1Brown|3 ?blue ?1 ?brown|(Khan|Con) Academy|\bSal\b", re.I)
+NAMES = st.NAMES  # from teachers/<teacher_id>.json
 
 def clean(t):
     t = re.sub(r"^#+\s*", "", t, flags=re.M)
