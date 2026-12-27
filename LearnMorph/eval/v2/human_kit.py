@@ -96,7 +96,55 @@ SPOKEN = {"%": " percent", "+": " plus ", "=": " equals ", "^": " to the ", "°"
 PUNCT = {",": ",", "?": r"\?", "'": "'", "hyphen": "-", "digits": r"\d", "other": r"[^\w\s.,?'-]"}
 
 
-def plain(text):
+ONES = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+        "seventeen eighteen nineteen").split()
+TENS = "- - twenty thirty forty fifty sixty seventy eighty ninety".split()
+ORDINAL = {"one": "first", "two": "second", "three": "third", "five": "fifth", "eight": "eighth", "nine": "ninth",
+           "twelve": "twelfth"}
+
+
+def _cardinal(n):
+    if n < 20:
+        return ONES[n]
+    if n < 100:
+        return TENS[n // 10] + (f" {ONES[n % 10]}" if n % 10 else "")
+    for size, name in ((10**12, "trillion"), (10**9, "billion"), (10**6, "million"), (1000, "thousand"), (100, "hundred")):
+        if n >= size:
+            return f"{_cardinal(n // size)} {name}" + (f" {_cardinal(n % size)}" if n % size else "")
+
+
+def spell_numbers(text):
+    """Every number in words: 4 -> four, 4.6 -> four point six, 1987 -> nineteen eighty seven, 24th -> twenty fourth.
+
+    A DISPLAY normalisation, decided on 27 Dec 2026 AFTER seeing kit results: digits marked the generated side, and
+    "4" or "four" is the transcriber's spelling, not the teacher's voice. Off by default; say so when it is used.
+    """
+    def one(m):
+        whole, frac, suffix = m["whole"].replace(",", ""), m["frac"], (m["suffix"] or "").lower()
+        n = int(whole)
+        if len(whole) > 15 or (len(whole) > 1 and whole[0] == "0"):  # codes and very long numbers: digit by digit
+            out = " ".join(ONES[int(d)] for d in whole)
+        elif re.fullmatch(r"1\d{3}", whole) and "," not in m["whole"] and not frac and n % 1000 > 9:  # years
+            last = "hundred" if n % 100 == 0 else f"oh {ONES[n % 100]}" if n % 100 < 10 else _cardinal(n % 100)
+            out = f"{_cardinal(n // 100)} {last}"
+        else:
+            out = _cardinal(n)
+        if frac:
+            out += " point " + " ".join(ONES[int(d)] for d in frac)
+        head, _, last = out.rpartition(" ")
+        if suffix == "s":
+            last = last[:-1] + "ies" if last.endswith("y") else last + ("es" if last.endswith("x") else "s")
+        elif suffix:
+            last = ORDINAL.get(last) or (last[:-1] + "ieth" if last.endswith("y") else last + "th")
+        out = f"{head} {last}".strip()
+        before = text[:m.start()].rstrip()
+        out = out[0].upper() + out[1:] if not before or before[-1] in ".?" else out
+        return (" " if text[m.start() - 1:m.start()].isalpha() else "") + out + (" " if text[m.end():m.end() + 1].isalpha() else "")
+    text = re.sub(r"(?P<whole>\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.(?P<frac>\d+))?(?P<suffix>(?:st|nd|rd|th|s)\b)?", one, text, flags=re.I)
+    return re.sub(rf"\b({'|'.join(TENS[2:])})-({'|'.join(ONES[1:10])})\b", r"\1 \2", text, flags=re.I)
+
+
+def plain(text, spell=False):
     """The punctuation real captions use and nothing else (. , ? ' and hyphens inside words), for every passage."""
     t = text.replace("\u2019", "'").replace("\u2018", "'")
     t = re.sub(r"(?<=\d)\s*/\s*(?=\d)", " over ", t)
@@ -109,14 +157,15 @@ def plain(text):
     t = re.sub(r"[^\w\s.,?'-]", " ", t).replace("_", " ")
     t = re.sub(r"\s+([.,?])", r"\1", t)
     t = re.sub(r"([.,?])(?:\s*[.,?])+", lambda m: "?" if "?" in m[0] else "." if "." in m[0] else ",", t)
-    return re.sub(r"\s+", " ", t).strip(" ,")
+    t = re.sub(r"\s+", " ", t).strip(" ,")
+    return spell_numbers(t) if spell else t
 
 
-def spans(text, mask_names, words=220):
+def spans(text, mask_names, words=220, spell=False):
     """{word count: [(first sentence, last sentence, passage), ...]} for runs of whole sentences within 10% of `words`.
     Runs that contain a hidden name are left out, because only real passages would show the [name] tag."""
     text = mask_names(text).replace("[name]", TAG)  # raw_sentences drops anything in square brackets
-    ss = [None if TAG in s else plain(s) for s in raw_sentences(text)]
+    ss = [None if TAG in s else plain(s, spell) for s in raw_sentences(text)]
     lens, out = [len(s.split()) if s else 0 for s in ss], {}
     lo, hi = 0.9 * words, 1.1 * words
     for i in range(len(ss)):
@@ -266,7 +315,7 @@ def build(a):
 
     def sp(d):
         if d["video_id"] not in cache:
-            cache[d["video_id"]] = spans(d["text"], m, a.passage_words)
+            cache[d["video_id"]] = spans(d["text"], m, a.passage_words, a.spell_numbers)
         return cache[d["video_id"]]
 
     def usable(pool):
@@ -275,7 +324,7 @@ def build(a):
     def excerpts(avoid):
         pool = [d for d in ex_src if d["video_id"] not in avoid] or ex_src
         raw = [m(raw_window(rng.choice(pool)["text"], EXCERPT_WORDS, rng)) for _ in range(a.excerpts)]
-        return [html.escape(plain(t.replace("[name]", TAG)).replace(TAG, "[name]")) for t in raw]
+        return [html.escape(plain(t.replace("[name]", TAG), a.spell_numbers).replace(TAG, "[name]")) for t in raw]
     # without scripts this is a sanity kit: the teacher against other real educators, to see if a person can do the task
     side, watched = ("generated", "real_vs_gen") if scripts else ("other educator", "real_vs_other")
     made, left, right, used, lead = [], [], [], set(), Counter()
@@ -294,7 +343,7 @@ def build(a):
     q_teacher = f"Which passage is really by {a.teacher_label}?"
     plan = []
     for text, name, match in scripts:
-        gen, real = spans(text, m, a.passage_words), match or real_src
+        gen, real = spans(text, m, a.passage_words, a.spell_numbers), match or real_src
         for _ in range(a.pairs_per_script):
             rd = rng.choice(real)
             add("real_vs_gen", *equal_pair(gen, sp(rd), rng, used), "generated", "real_teacher", name, {rd["video_id"]})
@@ -333,14 +382,17 @@ def build(a):
     build_id = hashlib.sha1(json.dumps(pairs).encode()).hexdigest()[:8]  # ties an answers file to this exact page
     data = json.dumps({"tag": a.tag, "build": build_id, "label": a.teacher_label, "minutes": minutes, "pairs": pairs}).replace("</", "<\\/")
     (out / f"{a.tag}.html").write_text(PAGE.replace("__DATA__", data))
+    if a.spell_numbers:
+        warning["DISPLAY"] = ("Numbers are spelled out on both sides. Decided 27 Dec 2026 after seeing kit results, in which "
+                              "digits marked the generated side.")
     (out / f"{a.tag}.key.json").write_text(json.dumps(
         {**warning, "tag": a.tag, "build": build_id, "teacher": T, "manifest_sha1": info["manifest_sha1"], "leak_check": leak, "pairs": key}, indent=1))
     kinds = {}
     for k in key.values():
         kinds[k["type"]] = kinds.get(k["type"], 0) + 1
     print(f"\n{len(pairs)} pairs {kinds}\n  send:    {out / (a.tag + '.html')}\n  private: {out / (a.tag + '.key.json')}")
-    if warning:
-        print(f"  {warning['WARNING']}")
+    for note in warning.values():
+        print(f"  {note}")
     return True
 
 
@@ -395,6 +447,8 @@ if __name__ == "__main__":
     b.add_argument("--scripts", nargs="*", default=[], metavar="PATH[=VIDEO_ID]",
                    help="leave out for a sanity kit: the teacher vs other real educators, --controls pairs")
     b.add_argument("--passage-words", type=int, default=220)
+    b.add_argument("--spell-numbers", action="store_true",
+                   help="write every number in words on both sides (display only; decided after seeing results)")
     b.add_argument("--allow-leaky", action="store_true", help="write the kit even if the leak check fails")
     b.add_argument("--teacher", required=True)
     b.add_argument("--teacher-label", default="this teacher")

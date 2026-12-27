@@ -84,6 +84,8 @@ the answer away. Both passages of a pair have exactly the same number of words, 
 punctuation real captions use. The builder prints a leak check and writes nothing when it fails; `--allow-leaky`
 writes the kit anyway, for an informal look, with a warning at the top of the key file. Without `--scripts` it builds
 a sanity kit, the teacher against other real educators (`--controls 8`), which shows whether a person can do the
-task at all. `--passage-words 80` gives a kit of 8 pairs that takes about 5 minutes. The check looks at passage length, punctuation, words that mark one side, and words per sentence; the punctuation and word
+task at all. `--passage-words 80` gives a kit of 8 pairs that takes about 5 minutes. `--spell-numbers` writes every number in
+words on both sides. It only changes the display and is off by default; it was decided on 27 Dec 2026 after seeing kit
+results in which digits marked the generated side, and the key file of such a kit says so. The check looks at passage length, punctuation, words that mark one side, and words per sentence; the punctuation and word
 limits are what real passages against real passages by the same teacher show by chance at that kit size, so an
 honest kit still fails now and then (each limit is a 95th percentile). Everything in `human/` stays out of git.

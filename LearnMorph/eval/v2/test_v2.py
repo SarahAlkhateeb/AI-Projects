@@ -3,13 +3,14 @@ import json
 import math
 import os
 import random
+import re
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
 import text
 from checks import lift
-from human_kit import equal_pair, leak_check, plain, spans
+from human_kit import equal_pair, leak_check, plain, spans, spell_numbers
 from stats import auc, cluster_bootstrap
 from text import (
     CorpusError,
@@ -176,6 +177,22 @@ def test_kit_passages_match_in_length_and_punctuation():
     shown = [w for t in seen[:-1] for w in t.split() if w.startswith("word")]
     assert len(seen) > 5 and len(shown) == len(set(shown))  # nothing comes back before a text has run out
     assert spans("Hello Grant. " * 300, lambda s: s.replace("Grant", "[name]")) == {}  # a name tag would mark the real side
+
+
+def test_spell_numbers():
+    for raw, want in {
+            "4 stars": "Four stars", "about 4.6 billion": "about four point six billion", "in 1987": "in nineteen eighty seven",
+            "in 1054, 1905 and 1500": "in ten fifty four, nineteen oh five and fifteen hundred",
+            "6,500 or 1,054": "Six thousand five hundred or one thousand fifty four", "the 24th": "the twenty fourth",
+            "the 30s": "the thirties", "2x, x2": "Two x, x two", "so 365. 7 is": "so three hundred sixty five. Seven is",
+            "bond 007": "bond zero zero seven", "twenty-five well-known": "twenty five well-known", "0 and 1, 2, 3": "Zero and one, two, three",
+            "the 12th and 20th": "the twelfth and twentieth", "no numbers": "no numbers"}.items():
+        assert spell_numbers(raw) == want, (raw, spell_numbers(raw))
+        assert spell_numbers(want) == want  # text that already uses words is left alone
+    assert plain("It is 50% of 1/2.", spell=True) == "It is fifty percent of one over two."
+    assert plain("It is 50% of 1/2.") == "It is 50 percent of 1 over 2."  # off unless asked for
+    long = "There are 4 of them here. " * 60
+    assert not any(re.search(r"\d", p) for ps in spans(long, lambda s: s, 80, True).values() for _, _, p in ps)
 
 
 def test_leak_check():
