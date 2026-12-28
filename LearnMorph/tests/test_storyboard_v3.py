@@ -1,6 +1,7 @@
 """Storyboard stage: the checks that run before the layout gate. No API calls, no node."""
 import json
 import multiprocessing
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -476,10 +477,259 @@ def test_pen_time_is_counted_per_phrase_and_per_scene(tmp_path, monkeypatch):
     marks = [mark("a_1", 0, dur=60), mark("a_2", 60, dur=90), mark("b", 150, dur=30), mark("old", 0, dur=300, carried=True)]
     tl = timeline(marks, 10, [{"action": "draw", "target": x, "frame": 0} for x in ("a_1", "a_2")] + [{"action": "draw", "target": "b", "frame": 75}])
     got = sb.pace(ls, text, tl)
-    assert (got["marks"], got["pen_down_s"], got["share"], got["longest_rest_s"]) == (3, 6.0, 0.6, 4.0)
+    assert (got["marks"], got["pen_down_s"], got["share"], got["longest_rest_s"], got["longest_mark_s"]) == (3, 6.0, 0.6, 4.0, 6.0)
     assert [(p["pen_s"], p["things"]) for p in got["phrases"]] == [(5.0, 1), (1.0, 1)]  # a_2 is drawn late but belongs to the first phrase
-    assert "5.0 s on the phrase" in sb.pace_issues(ls, got)[0] and "60% of the scene" in sb.pace_issues(ls, got)[1]
+    ls.target["element_build_s"] = (2.4, 1.8, 3.0)
+    assert "5.0 s on the phrase" in sb.pace_issues(ls, got)[0] and "60% of the scene; at most 31%" in sb.pace_issues(ls, got)[1]
     assert sb.pace_issues(ls, sb.pace(ls, text, timeline([mark("b", 0)], 10))) == []
+    two = timeline([mark("a", 0, dur=60), mark("b", 78, dur=60)], 40, [{"action": "draw", "target": "a", "frame": 0}, {"action": "draw", "target": "b", "frame": 75}])
+    assert "goes on for 4.6 s without a break" in sb.pace_issues(ls, sb.pace(ls, text, two))[0]
+    ready = sb.pace(ls, text, timeline([mark("p", 0, dur=200, prepared=True)], 10))
+    assert ready["pen_down_s"] == 0 and sb.pace_issues(ls, ready) == []  # a ready-made picture costs the pen nothing
+
+
+PACED = {"hand": {"px_per_s": 600}, "pointer": {"moving_share": 0.8}, "board": "scroll"}
+
+
+def paced(tmp_path, monkeypatch, **measured):
+    ls = make_lesson_dir(tmp_path, monkeypatch, "drawn_live", PACED)
+    f = tmp_path / "profiles" / "t1" / "style_pack.json"
+    p = json.loads(f.read_text())
+    p["build"] |= {"element_build_s": {"median": 2.4, "range": [1.8, 3.0]}, "seconds_between_clears": {"median": 281.0, "range": [35.9, 435.4]}}
+    p["build"]["mode_evidence_measured"]["build_time_fraction"] = {"median": 0.146, "range": [0.068, 0.314]}
+    p["rhythm"]["no_new_content_hold_p95_s"] = {"median": 39.1, "range": [10.6, 45.2]}
+    f.write_text(json.dumps(p))
+    ls = sb.Lesson("r", "t1", "t1", "T", ls.look_path)
+    ls.pace = True
+    assert ls.can_pace
+    return ls
+
+
+def point(target, frame, for_s=2):
+    return {"action": "point", "target": target, "frame": frame, "for_s": for_s}
+
+
+def test_point_events_are_checked_and_only_offered_to_paced_looks(tmp_path, monkeypatch, lesson):
+    sch = {"actions": {"draw_board": ["draw", "emphasize", "point"]}}
+    assert sb.offered(lesson, sch) == ["draw", "emphasize"]
+    lesson.pace = True
+    assert sb.offered(lesson, sch) == ["draw", "emphasize"]  # no pointer: the gate would refuse it
+    ls = paced(tmp_path, monkeypatch)
+    assert sb.offered(ls, sch) == ["draw", "emphasize", "point"]
+    ls.pace = False
+    assert sb.offered(ls, sch) == ["draw", "emphasize"]
+    ok = sch["actions"]["draw_board"]
+
+    def bad(action="point", actions=ok, **kw):
+        return " ".join(sb.check_anchors([{**event("one becomes two", action), **kw}], NARRATION, actions))
+    assert bad() == bad(for_s=2.5, how="hold") == bad(for_s=20) == ""
+    assert "for_s" in bad(for_s=0.2) and "for_s" in bad(for_s="long") and "how" in bad(how="dance")
+    assert "exactly" in bad("draw", for_s=2) and "exactly" in bad(speed=2) and "exactly" in bad(actions=["draw"], for_s=2)
+
+
+def test_pointing_at_a_drawing_in_several_lines_is_one_event():
+    sk = {"cat": {"box": [100, 100], "strokes": [{"d": "M 0 0 L 10 10", "color": "ink"}, {"d": "M 0 0 L 10 10", "color": "warm"}]}}
+    marks = [{"id": "x", "kind": "sketch", "name": "cat", "x": 0, "y": 0, "w": 100}]
+    _, ev, _ = sb.expand_sketches(marks, [event("a b", "draw", "x"), {**event("c d", "point", "x"), "for_s": 2}], sk)
+    assert [(e["action"], e["target"]) for e in ev] == [("draw", "x_1"), ("draw", "x_2"), ("point", "x_1")] and ev[2]["for_s"] == 2
+
+
+def test_long_board_props_need_a_paced_lesson_and_must_fit(tmp_path, monkeypatch, lesson):
+    pic = {"id": "p", "kind": "picture", "image": "k_cat", "x": 0, "y": 0, "w": 70, "h": 100}
+    s = {"images": {"k_cat": [700, 1000]}}
+
+    def bad(ls, marks=(pic,), s=s, rest=None, **props):
+        return " ".join(sb.board_props(ls, s, {"props": props, **({"rest_at": rest} if rest else {})}, list(marks)))
+    assert "scroll" in bad(lesson, scroll=540) and "prepared" in bad(lesson, prepared=["p"]) and bad(lesson) == ""
+    ls = paced(tmp_path, monkeypatch)
+    assert bad(ls, prepared=["p"]) == ""
+    assert "must be in `prepared`" in bad(ls) and "not a picture" in bad(ls, prepared=["p", "q"]) and "the program moves the board" in bad(ls, prepared=["p"], scroll=540)
+    assert "no image" in bad(ls, [{**pic, "image": "dog"}], prepared=["p"]) and "ratio" in bad(ls, [{**pic, "h": 50}], prepared=["p"])
+    last = {**s, "closing": True}
+    assert "rest_at" in bad(ls, prepared=["p"], s=last) and bad(ls, prepared=["p"], s=last, rest="p") == ""
+
+
+def test_scene_gets_its_scroll_and_resting_mark_from_the_program(tmp_path, monkeypatch):
+    ls = paced(tmp_path, monkeypatch)
+    s = {"id": "s1", "purpose": "p", "idea": "i", "narration": NARRATION, "spot": {"scroll": 540}}
+    sc = sb.build_scene(ls, s, {"props": {"continues": "s0"}, "rest_at": "cat"}, [{"id": "cat_1"}, {"id": "cat_2"}], [])
+    assert sc["props"]["scroll"] == 540 and sc["rest_at"] == "cat_1"
+    me = timeline([mark("up", 0, (0, 100, 50, 400)), mark("low", 0, (0, 600, 50, 900))])
+    t = sb.board_text(ls, me, 540)
+    assert "low path ink [0, 60, 50, 360]" in t and "- up" not in t  # out of sight
+    text = {"kind": "text", "text": "1846"}
+    assert sb.shown_texts({"props": {}}, timeline([mark("t", 0, (0, -300, 50, -200), **text)])) == []
+
+
+def test_old_prompts_do_not_change_with_the_new_props(lesson):
+    """The prompt is part of what a saved scene is made from: a new sentence in it throws every saved scene away."""
+    old = "export const DrawBoardProps = z.strictObject({ continues: Id.optional(), marks: Marks });"
+    assert old in sb.schema_text("draw_board") and "prepared" not in sb.schema_text("draw_board")
+    assert "prepared:" in sb.schema_text("draw_board", True) and "scroll:" in sb.schema_text("draw_board", True)
+    sch = {"actions": {"draw_board": ["draw", "point"]}}
+    before = sb.scene_system(lesson, sch, {"cast": []})
+    assert "point\"" not in before and "DRAWING PACE" not in before
+    lesson.pace = True
+    assert "DRAWING PACE" in sb.scene_system(lesson, sch, {"cast": []})
+
+
+def test_a_quiet_pen_is_fine_while_it_points_and_not_longer_than_the_teacher(tmp_path, monkeypatch):
+    ls = paced(tmp_path, monkeypatch)
+    m = mark("a", 0)
+    draw = {"action": "draw", "target": "a", "frame": 0}
+    assert "neither draws nor points from 1.0 s to 15.0 s" in sb.idle_pen(ls, timeline([m], 15, [draw]))[0]
+    assert sb.idle_pen(ls, timeline([m], 15, [draw, point("a", 90, 4), point("a", 270, 4)])) == []
+    assert "from 5.0 s to 12.0 s" in sb.idle_pen(ls, timeline([m], 15, [draw, point("a", 60, 3), point("a", 360, 2)]))[0]
+    assert "goes at most 39 s" in sb.idle_pen(ls, timeline([m], 50, [draw, *[point("a", 60 + 150 * k, 5) for k in range(10)]]))[0]
+
+
+def test_new_marks_keep_to_their_part_of_the_board():
+    s = {"spot": {"area": [60, 60, 930, 520], "words": 2}}
+    word = {"kind": "text", "text": "two words"}
+    assert sb.spot_issues(s, timeline([mark("a", 0, (80, 80, 900, 500)), mark("t", 0, (80, 80, 300, 200), **word)])) == []
+    assert "leaves this scene's part" in sb.spot_issues(s, timeline([mark("a", 0, (80, 80, 1200, 500))]))[0]
+    many = [mark(f"t{i}", 0, (80, 80, 300, 200), **word) for i in range(2)]
+    assert "4 written words stay" in sb.spot_issues(s, timeline(many))[0]
+    assert sb.spot_issues(s, timeline([many[0], {**many[1], "erase": 90}])) == [] and sb.spot_issues({}, timeline(many)) == []
+
+
+def test_whole_lesson_is_compared_with_the_teacher_with_the_known_error(tmp_path, monkeypatch, lesson):
+    ls = paced(tmp_path, monkeypatch)
+    like = {"build_time_fraction": 0.35, "element_build_s_median": 3.5, "seconds_between_clears": 35.7, "no_new_content_hold_p95_s": 9.0, "new_elements_per_min": 99}
+    assert sb.pace_off(ls, like) == [] and sb.pace_off(ls, {**like, "seconds_between_clears": None}) == []
+    off = sb.pace_off(ls, {"build_time_fraction": 0.36, "element_build_s_median": 3.7, "seconds_between_clears": 26.0, "no_new_content_hold_p95_s": 5.0})
+    assert [x.split(":")[0] for x in off] == ["build time fraction", "element build s median", "seconds between clears", "no new content hold p95 s"]
+    assert "0.068 to 0.314" in off[0]
+
+
+def board_lesson(ls, n=9, stops=(3, 7), secs=20):
+    text = "Here we have a thing, and then it goes on for a while, and that is all of it."
+    scenes = []
+    for i in range(n):
+        cp = {"prompt": "Which one?", "options": [{"id": x, "text": x} for x in "abc"]} if i in stops else None
+        scenes.append({"id": f"s{i}", "board": i // 2, "narration": text, "checkpoint": cp})
+        say(ls, f"s{i}", text, secs / len(text))
+    return {"scenes": scenes}, [secs] * n
+
+
+def test_board_plan(tmp_path, monkeypatch):
+    ls = paced(tmp_path, monkeypatch)
+    plan, secs = board_lesson(ls)
+    spots = sb.lay_out(ls, plan, secs)
+    assert spots == sb.lay_out(ls, plan, secs)
+    assert len({b["board"] for b in spots}) == 2 and [b["board"] for b in spots] == sorted(b["board"] for b in spots)
+    assert spots[0]["where"] == "upper left" and spots[1]["where"] == "upper right" and spots[2]["where"] == "lower left"
+    for a, b in pairwise(spots):
+        if b["board"] != a["board"]:
+            assert b["row"] == b["scroll"] == 0 and "at" not in b  # a question never opens a board
+    q = spots[3]
+    assert q["row"] == 2 and q["scroll"] == 540 and q["at"] == [110, 540] and spots[2]["row"] == 1
+    for board in (1, 2):  # no view of two rows has more words than the gate allows, "Think" included
+        mine = [(b, bool(s["checkpoint"])) for b, s in zip(spots, plan["scenes"], strict=True) if b["board"] == board]
+        for row in range(max(b["row"] for b, _ in mine) + 1):
+            assert sum(b["words"] + stop for b, stop in mine if b["row"] in (row, row + 1)) <= sb.GATE_WORDS
+    assert sum(b["pen_s"] for b in spots) / sum(secs) <= 0.29
+    for b in spots:
+        drawn = [p for p in b.get("phrases", []) if p["do"] == "draw"]
+        assert "at" in b or (1 <= len(drawn) < len(b["phrases"]) and all(p["pen_s"] <= 2.4 for p in drawn))
+    assert sb.new_boards_at(ls, plan, spots)[0] > 35
+
+
+def test_boards_are_joined_only_at_the_plans_own_borders():
+    assert sb.boards_for(180) in (2, 3) and sb.boards_for(20) == 1
+    assert sb.share_boards([1, 1, 2, 2, 3, 3], [10] * 6, [False] * 6, 2) in ([1, 1, 1, 1, 2, 2], [1, 1, 2, 2, 2, 2])
+    assert sb.share_boards([1, 1, 2, 2], [10] * 4, [False, False, True, False], 2) == [1, 1, 1, 1]
+    assert sb.share_boards([1, 2], [10, 10], [False] * 2, 5) == [1, 2]
+
+
+def test_ink_goes_to_the_phrases_that_name_what_must_be_seen(tmp_path, monkeypatch):
+    ls = paced(tmp_path, monkeypatch)
+    text = "So here we are, now look over there, and it began in 1846, which is long ago."
+    say(ls, "s1", text)
+    items = [{"thing": "year", "words": "in 1846", "how": "written", "write": "1846", "because": "", "subject": False}]
+    got = sb.ink_budget(ls, {"id": "s1", "narration": text}, 2.0, 7.7, items)
+    assert [p["do"] for p in got] == ["point", "point", "draw", "point"] and got[2]["pen_s"] == 2.0 and got[2]["names"] == ["1846"]
+
+
+def test_question_on_the_board_is_finished_before_the_stop(tmp_path, monkeypatch):
+    ls = paced(tmp_path, monkeypatch)
+    say(ls, "c1", TEXT)
+    s = {**make_plan(prompt_anchor="there is only", options_anchor="it can fit")["scenes"][1], "id": "c1", "narration": TEXT, "continues": "s0", "spot": {"scroll": 540, "at": [110, 540]}}
+    sc = sb.question_scene(ls, s, "left")
+    assert sc["props"] == {"continues": "s0", "scroll": 540, "prompt": "Which cell fits?", "at": [110, 540], "width": 860}
+    at = {e["target"]: TEXT.index(e["anchor_phrase"]) * 0.1 for e in sc["events"]}
+    stop, (prompt, options) = TEXT.index("which is the third") * 0.1, sb.question_s(s["checkpoint"])
+    assert set(at) == {"prompt", "options"} and sc["checkpoint"]["write_s"] <= sb.MAX_WRITE_S
+    assert at["prompt"] + prompt <= at["options"] + 0.8 and at["options"] + options <= stop + sc["checkpoint"]["write_s"]
+    assert sb.check_anchors(sc["events"], TEXT, ["show"]) == []
+    ls.pace = False
+    assert "image" in sb.question_scene(ls, s, "left")["props"]
+
+
+def test_paced_plan_has_questions_without_pictures(tmp_path, monkeypatch):
+    monkeypatch.setattr(sb, "unwritable", lambda t: [])
+    sents = sb.sentences(TEXT)
+
+    def check(**cp):
+        return " ".join(sb.check_plan(make_plan(**cp), sents, TEXT, 1, True))
+    short = {"options": [{"id": i, "text": t, "why": "No."} for i, t in (("first", "One"), ("second", "Two"), ("third", "Three"))]}
+    assert check(picture="", **short) == ""
+    assert "written on the board" in check(**short) and "at most 7" in check(picture="")
+    long = {"options": [{**o, "text": "abcdefghijklmnopqrstuvwx"} for o in short["options"]]}
+    assert "the pen needs" in check(picture="", resume_phrase="floats in from", prompt_anchor="Now a", options_anchor="new shape", **long)
+    ls = paced(tmp_path, monkeypatch)
+    on = sb.plan_system(ls, TEXT)[1]
+    ls.pace = False
+    off = sb.plan_system(ls, TEXT)[1]
+    assert "DRAWING PACE" in on and "DRAWING PACE" not in off
+
+
+def test_wrong_pace_stops_before_anything_is_paid_or_rendered(tmp_path, monkeypatch):
+    ls = paced(tmp_path, monkeypatch)
+    slow = {"build_time_fraction": 0.7, "element_build_s_median": 7.0, "seconds_between_clears": 24.0, "no_new_content_hold_p95_s": 5.0}
+    monkeypatch.setattr(sb, "stage_pictures", lambda *a: {})
+    monkeypatch.setattr(sb, "stage_scenes", lambda *a: ([], []))
+    monkeypatch.setattr(sb, "consistency", lambda *a: pytest.fail("paid for a look"))
+    monkeypatch.setattr(sb, "tool", lambda *a: {"issues": [], "like_measure_look": slow})
+    assert {d["stage"] for d in sb.make_lesson(ls, {"scenes": []})[2]} == {"drawing pace"}
+
+    def node(ls, script, *a, **k):
+        if "gate" not in script:
+            pytest.fail("rendered")
+        sb.jdump(ls.out / "gate_report.json", {"pass": True, "exports": [{"seconds": 9, "failures": [], "pace": {"like_measure_look": slow}}]})
+        return type("R", (), {"stdout": "x"})
+    monkeypatch.setattr(sb, "node", node)
+    with pytest.raises(SystemExit, match="not the teacher's"):
+        sb.stage_final(ls, [], "1-20")
+    rep = json.loads((ls.out / "gate_report.json").read_text())
+    assert rep["pass"] is False and len(rep["unresolved_defects"]) == 4
+
+
+def test_board_report_calls_no_model_and_writes_nothing(tmp_path, monkeypatch, capsys):
+    ls = paced(tmp_path, monkeypatch)
+    plan, _ = board_lesson(ls)
+    for s in plan["scenes"]:
+        s["pictures"] = []
+    sb.jdump(ls.state / "plan.json", {"result": {**plan, "pictures": []}})
+    for f in ("ask", "tool", "node"):
+        monkeypatch.setattr(sb, f, lambda *a, f=f, **k: pytest.fail(f))
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    sb.board_report(ls)
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+    out = capsys.readouterr().out
+    assert "BOARD 2" in out and "question written on the board" in out and "DRAW" in out and "WHOLE LESSON" in out
+
+
+def test_ready_made_pictures_follow_to_the_other_canvas(tmp_path, monkeypatch):
+    ls = paced(tmp_path, monkeypatch)
+    canvas = tmp_path / "paper.json"
+    canvas.write_text(json.dumps({"canvas": {"background": "#ffffff", "palette": [{"role": "ink", "hex": "#000000"}]}}))
+    monkeypatch.setattr(sb, "deepen", lambda look: [])
+    scenes = [{"id": "a", "template": "draw_board", "props": {"marks": [{"id": "p", "kind": "picture", "image": f"{ls.prefix}_cat"}]}},
+              {"id": "q", "template": "checkpoint", "props": {"prompt": "x", "continues": "a"}}]
+    (ls.root / "assets" / "img").mkdir(parents=True)
+    alt, out = sb.reskin(ls, "paper", canvas, {}, scenes)
+    assert out[0]["props"]["marks"][0]["image"] == alt.pack.replace("-", "_") + "_cat" and "image" not in out[1]["props"]
 
 
 def test_pace_checks_are_off_unless_asked_for(lesson, monkeypatch):
@@ -496,6 +746,7 @@ def test_pace_checks_are_off_unless_asked_for(lesson, monkeypatch):
         return [w for w, i in sb.try_scene(lesson, sch, {}, [], s, json.dumps(RAW))[1] if "the pen" in i]
     assert pen() == []
     lesson.pace = True
+    lesson.target["element_build_s"] = (2.4, 1.8, 3.0)
     assert pen() == [sb.SERIOUS, sb.SERIOUS]
 
 

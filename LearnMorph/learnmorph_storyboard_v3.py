@@ -27,11 +27,13 @@ import fcntl
 import hashlib
 import http.client
 import inspect
+import itertools
 import json
 import math
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -97,6 +99,8 @@ class Lesson:
         self.target = targets(teacher)
         self.process = {}  # how this result was checked and what was left out; goes into gate_report.json and CHANGES.md
         self.trust, self.pace = "", False  # --trust-saved-judgements, --pace-checks
+        self.can_pace = bool(self.hand and self.pointer and b.get("board") == "scroll")  # looks the renderer lets point, scroll and write a question on the board
+        self.pace_target = pace_targets(teacher)
 
     def log(self, msg):
         line = f"{time.strftime('%H:%M:%S')} [{self.name}] {msg}"
@@ -112,6 +116,23 @@ def targets(teacher):
     src = {"new_elements_per_min": p["build"]["new_elements_per_min"], "element_build_s": p["build"]["element_build_s"], "morphs_per_min": ev["morphs_per_min"],
            "pen_switches_per_min": p["canvas"]["pen_switches_per_min"], "wpm": p["rhythm"]["wpm"]}
     return {k: (v["median"], *v["range"]) for k, v in src.items()}
+
+
+# name in the gate's `pace.like_measure_look` -> (where the teacher's measured value is, how far that estimate may be off, from runs/proto1/README.md)
+PACE_ROWS = {"build_time_fraction": (("build", "mode_evidence_measured", "build_time_fraction"), 0.04), "element_build_s_median": (("build", "element_build_s"), 0.6),
+             "seconds_between_clears": (("build", "seconds_between_clears"), 0.3), "no_new_content_hold_p95_s": (("rhythm", "no_new_content_hold_p95_s"), 2.0)}
+
+
+def pace_targets(teacher):
+    """{name: (median, low, high)} of the drawing pace, as far as it was measured for this teacher."""
+    p, out = jload(ROOT / "profiles" / teacher / "style_pack.json"), {}
+    for k, (path, _) in PACE_ROWS.items():
+        v = p
+        for x in path:
+            v = v.get(x, {})
+        if v:
+            out[k] = (v["median"], *v["range"])
+    return out
 
 
 def teacher_notes(teacher):
@@ -331,13 +352,16 @@ async function main() {
     }
     await s.close(); return out({ ok: true });
   }
-  // timeline <out> <run> <pack> <mode>
+  // timeline | pace <out> <run> <pack> <mode>
   const L: any = await imp("scripts/lib.ts"); const K: any = await imp("src/v3/kit.tsx"); const C: any = await imp("src/v3/compile.ts"); const P: any = req("@remotion/paths");
   const { compiled, issues } = L.compileRun(a[1], a[2], a[3]); if (!compiled) return out({ issues, scenes: [] });
+  if (cmd === "pace") return out({ issues: [], ...(await imp("src/v3/pace.ts") as any).drawingPace(compiled) });
+  const T: any = await imp("src/v3/timeline.ts");
   const kit = K.makeKit(compiled.pack, compiled.fps, false, undefined, compiled.drawings ?? {});
   const scenes = compiled.scenes.map((s: any) => {
-    const marks = s.props.marks ?? []; const chain = C.chainOf(compiled.scenes, s); const carried = C.carriedMarks(chain); const all = [...carried, ...marks];
-    const geos = Object.fromEntries(all.map((m: any) => [m.id, K.markGeometry(m, kit)])); const tl = K.buildTimeline(marks, carried, s.events, s.duration, kit, geos);
+    const chain = C.chainOf(compiled.scenes, s); const pen = s.template === "draw_board" || (s.template === "checkpoint" && s.props.continues) ? T.sceneTimeline(compiled, s, kit) : null;
+    const marks = pen ? pen.marks : s.props.marks ?? []; const carried = pen ? pen.carried : C.carriedMarks(chain, s); const all = [...carried, ...marks];
+    const geos = pen ? pen.geos : Object.fromEntries(all.map((m: any) => [m.id, K.markGeometry(m, kit)])); const tl = pen ? pen.tl : K.buildTimeline(marks, carried, s.events, s.duration, kit, geos);
     const box = (m: any) => {
       if (m.kind === "picture") return [m.x, m.y, m.x + m.w, m.y + m.h];
       if (m.kind === "text") { const w = kit.drawn ? K.strokeTextWidth(m.text, m.size) : m.text.length * m.size * 0.56; const x = m.anchor === "middle" ? m.x - w / 2 : m.anchor === "end" ? m.x - w : m.x; return [x, m.y - m.size * 0.8, x + w, m.y + m.size * 0.25]; }
@@ -346,7 +370,7 @@ async function main() {
     const st = s.template === "morph_object" ? C.carriedState([...chain, s]) : null;
     return { id: s.id, template: s.template, from: s.from, duration: s.duration, cp: s.cp ? { pause: s.cp.pauseFrame, hold: s.cp.holdFrames, resume: s.cp.resumeFrame } : null,
       speech: [s.audio.segments[0].from, s.audio.segments.at(-1).from + s.audio.segments.at(-1).duration],
-      marks: all.map((m: any) => ({ id: m.id, kind: m.kind, text: m.text, color: m.color, carried: carried.includes(m), box: box(m).map(Math.round), len: Math.round(geos[m.id].total), start: tl[m.id]?.start ?? null, dur: tl[m.id]?.dur ?? null, erase: tl[m.id]?.erase ?? null })),
+      marks: all.map((m: any) => ({ id: m.id, kind: m.kind, text: m.text, color: m.color, carried: carried.includes(m), ...(m.prepared ? { prepared: true } : {}), box: box(m).map(Math.round), len: Math.round(geos[m.id].total), start: tl[m.id]?.start ?? null, dur: tl[m.id]?.dur ?? null, erase: tl[m.id]?.erase ?? null })),
       events: s.events, build: kit.buildFrames ?? 24, known: st ? st.known : null, last: st?.last ?? null };
   });
   out({ issues: [], total: compiled.durationInFrames, stats: compiled.stats, scenes });
@@ -557,7 +581,7 @@ def once(phrase, text, what):
 
 
 
-def check_plan(plan, sents, text, n_cp):
+def check_plan(plan, sents, text, n_cp, paced=False):
     issues, nxt = [], 1
     sc, pics = plan["scenes"], {p["name"]: p for p in plan["pictures"]}
     for i, s in enumerate(sc):
@@ -596,9 +620,15 @@ def check_plan(plan, sents, text, n_cp):
             issues.append(f"{w}: prompt over 40, an option over 24 or a `why` over 140 characters")
         issues += [f"{w}: {x}" for t in [cp["prompt"], *[o["text"] for o in cp["options"]]] for x in unwritable(t)]
         n = sum(len(words(t)) for t in [cp["prompt"], *[o["text"] for o in cp["options"]]])
-        if n > 11:
-            issues.append(f"{w}: prompt and options have {n} words; at most 11")
-        if pics.get(cp["picture"], {}).get("use") != "question":
+        if n > (QUESTION_WORDS if paced else 11):
+            issues.append(f"{w}: prompt and options have {n} words; at most {QUESTION_WORDS if paced else 11}")
+        if paced:
+            if cp["picture"]:
+                issues.append(f"{w}: the question is written on the board, so `picture` must be \"\"")
+            need, room = sum(question_s(cp)), len(words(before)) / 2.75 + MAX_WRITE_S
+            if need > room:
+                issues.append(f"{w}: the pen needs {need:.0f} s to write this question but has {room:.0f} s before the stop; stop later or shorten it")
+        elif pics.get(cp["picture"], {}).get("use") != "question":
             issues.append(f"{w}: its picture must be one with use \"question\"")
     if nxt != len(sents) + 1:
         issues.append(f"sentences {nxt}-{len(sents)} are not covered")
@@ -623,6 +653,9 @@ def plan_system(ls, text):
               if ls.drawn else "Usually 2 or 3 neighbouring scenes share a number, while the same object goes on changing.")
     pics = "At most 5 for the lesson besides the question pictures; reuse them, and keep each to a few bold lines." if ls.drawn else \
         "At most 3 for the lesson besides the question pictures: prefer the simple shapes, which can move and change."
+    if ls.pace:
+        boards = f"The whole lesson uses {boards_for(minutes * 60)} boards, each for a run of neighbouring scenes. A question always stays on the board of the scene before it."
+        pics = "At most 5 for the lesson, all with use \"board\": people and props, which are put up ready-made. Questions have no picture."
     look = LOOKS[ls.drawn] + ("\nThe hand is slow: a simple drawing 500 px across takes 6 to 8 s, a short word 1 to 2 s, and the hand cannot run ahead of the voice. A scene has about "
                               "one second for every 2.7 words, so most scenes have time for one big drawing and its label, long ones for two." if ls.hand else "")
     if not ls.drawn:
@@ -630,12 +663,28 @@ def plan_system(ls, text):
         for w in [colour_name(c["hex"]) for c in ls.look["canvas"]["palette"] if c["role"] == "watch"]:
             look += (f" One more colour, {w}, is reserved: the renderer gives it for a moment to whatever is being pointed at. Never describe a thing as {w}; "
                      "say that it is pointed at.")
-    return n_cp, PLAN_SYSTEM.format(look=look, notes=teacher_notes(ls.teacher), n_lo=n - 1, n_hi=n + 3, n_cp=n_cp, boards=boards, n_pics=pics)
+    return n_cp, PLAN_SYSTEM.format(look=look, notes=teacher_notes(ls.teacher), n_lo=n - 1, n_hi=n + 3, n_cp=n_cp, boards=boards, n_pics=pics) + (
+        PACED_PLAN.format(words=QUESTION_WORDS) if ls.pace else "")
+
+
+PACED_PLAN = """
+
+THIS LESSON'S DRAWING PACE (where it differs from the rules above, this holds)
+The teacher draws for about a sixth of the time and points at what is on the board for the rest. So
+- A scene adds one or two simple things, each drawn in about 2 seconds, and otherwise points at what is there already. Say in `idea` what is drawn, and what is pointed at
+  on which words. Plan the drawing of one scene so that the next scenes can go on pointing at it.
+- Each scene gets a quarter of the screen, about 860 x 460 px, side by side in reading order; the board moves up when it is full. `placement` says how things sit in that quarter.
+- People, animals and props are ready-made pictures that appear at once. Only what the explanation is about is drawn by hand.
+- A question is handwritten on the board under what was drawn before, without a picture: `picture` is "", and `idea` says which things on the board it is about. What the learner needs to
+  work it out must have been drawn by the scenes before. Prompt and options together have at most {words} words, and at least 15 words are spoken before the stop, so that there is time to write.
+- The last scene ends on the thing the lesson is about, with the pen resting on it."""
 
 
 def judge_plan(ls, plan, sents, text):
     sc = [{"scene": i + 1, "words": text[sents[s["first"] - 1][0]:sents[s["last"] - 1][1]], "idea": s["idea"], "checkpoint": s["checkpoint"]} for i, s in enumerate(plan["scenes"])]
     user = f"Measured habits:\n{teacher_notes(ls.teacher)}\n\nThe plan:\n{json.dumps({'cast': plan['cast'], 'pictures': plan['pictures'], 'scenes': sc}, indent=1)}"
+    if ls.pace:
+        user += "\n\nIn this lesson the questions have no picture: they are handwritten on the board under what was drawn before, so what is on the board counts as shown."
     got = json.loads(ask(ls.root, QUIZ_SYSTEM, user, model=JUDGE, schema=obj(problems=arr(obj(scene=INT, problem=STR, fix=STR, serious={"type": "boolean"}))), effort="high"))["problems"]
     return [p for p in got if 1 <= p["scene"] <= len(sc)]
 
@@ -656,11 +705,12 @@ def mend_questions(ls, plan, seen, sents, text, n_cp):
             s = plan["scenes"][n - 1]
             before = text[:sents[s["first"] - 1][0]]
             user = (f"Said before this scene:\n{before}\n\nThis scene's narration:\n{text[sents[s['first'] - 1][0]:sents[s['last'] - 1][1]]}\n\nIts picture: {s['idea']}\n\nThe question now:\n"
-                    f"{json.dumps(s['checkpoint'])}\n\nWhat is wrong with it:\n- " + "\n- ".join(remark(p) for p in seen if p["scene"] == n) + failed.get(n, ""))
+                    f"{json.dumps(s['checkpoint'])}\n\nWhat is wrong with it:\n- " + "\n- ".join(remark(p) for p in seen if p["scene"] == n) + failed.get(n, "")
+                    + (f"\n\nIn this lesson prompt and options have at most {QUESTION_WORDS} words together, `picture` stays \"\", and the pen needs time to write before the stop." if ls.pace else ""))
             got = json.loads(ask(ls.root, QUESTION_SYSTEM, user, schema=schema))
             new = {**s, "checkpoint": {**got, "picture": s["checkpoint"]["picture"]}}
             trial = {**plan, "scenes": [*plan["scenes"][:n - 1], new, *plan["scenes"][n:]]}
-            issues = check_plan(trial, sents, text, n_cp)
+            issues = check_plan(trial, sents, text, n_cp, ls.pace)
             if issues:
                 ls.log(f"question {n} round {r}: {issues[:3]}")
                 failed[n] = f"\n\nYou already tried {json.dumps(got)}\nwhich breaks these rules:\n- " + "\n- ".join(issues)
@@ -682,7 +732,7 @@ def stage_plan(ls, text):
     note, good = "", None
     for r in range(1, MAX_ROUNDS + 1):
         plan = json.loads(ask(ls.root, system, user + note, schema=plan_schema()))
-        issues = check_plan(plan, sents, text, n_cp)
+        issues = check_plan(plan, sents, text, n_cp, ls.pace)
         seen = [] if issues else judge_plan(ls, plan, sents, text)
         ls.log(f"plan round {r}: {len(plan['scenes'])} scenes, {len(issues)} rule issues {issues[:4]}, {len(seen)} from the judge")
         for x in seen:
@@ -906,6 +956,11 @@ def stage_must(ls, plan):
     """{scene id: items}. Question scenes are left out: their slide shows only the question and its picture."""
     user = f"The lesson: {ls.title}\n" + "\n".join(f"\nScene {i}: {s['narration']}\nNumbers: {', '.join(w for _, _, w in numbers_in(s['narration'])) or 'none'}\nPlanned: {s['idea']}"
                                                   for i, s in enumerate(plan["scenes"], 1) if not s["checkpoint"])
+    if ls.pace:
+        room = lay_out(ls, plan, [timed_words(ls, s["id"])[0] for s in plan["scenes"]])
+        user += ("\n\nThe pen is slow and mostly points at what is there already, and few words fit on the board. Words that may be written in each scene, all its items together: "
+                 + ", ".join(f"scene {i}: {b['words']}" for i, (b, s) in enumerate(zip(room, plan["scenes"], strict=True), 1) if not s["checkpoint"])
+                 + ". Write the figures and names that matter most, skip a number that is only repeated or is on the board from an earlier scene, and let the rest be drawn.")
     note = ""
     for _ in range(MAX_ROUNDS):
         raw = ask(ls.root, MUST_SYSTEM, user + note, schema=MUST, max_tokens=12000)
@@ -935,10 +990,15 @@ def plain(text):
     return " ".join(w for w, *_ in terms(text))
 
 
+def in_sight(m):
+    """On a long board, what has moved out of the picture is still there but cannot be seen."""
+    return m["box"][3] > 0 and m["box"][1] < 1080
+
+
 def shown_texts(sc, tl):
     """[(text, first second on the voice's clock, second it goes or None, new in this scene)] for every stretch in which words can be read, labels of parts included."""
     lead = tl["speech"][0] / FPS
-    out = [(m["text"], (m["start"] or 0) / FPS - lead, None if m["erase"] is None else m["erase"] / FPS - lead, not m["carried"]) for m in tl["marks"] if m.get("text") and m["start"] is not None]
+    out = [(m["text"], (m["start"] or 0) / FPS - lead, None if m["erase"] is None else m["erase"] / FPS - lead, not m["carried"]) for m in tl["marks"] if m.get("text") and m["start"] is not None and in_sight(m)]
     states = {**{s["id"]: s for s in sc["props"].get("states", [])}, **(tl.get("known") or {})}  # `known`: every state of the object in full, earlier scenes included
     steps = [(-1e6, tl.get("start_state")), *sorted((e["frame"], e["target"]) for e in tl["events"] if e["action"] == "morph")]
     on = {}  # part -> (label, since frame)
@@ -1204,7 +1264,7 @@ def expand_sketches(marks, events, sketches):
                 runs.append({"color": s["color"], "d": d})
         parts[m["id"]] = [f"{m['id']}_{j + 1}" for j in range(len(runs))]
         out += [{"id": f"{m['id']}_{j + 1}", "kind": "path", "d": r["d"], "color": r["color"], "width": 6} for j, r in enumerate(runs)]
-    ev = [{**e, "target": t} for e in events for t in parts.get(e.get("target"), [e.get("target")])]
+    ev = [{**e, "target": t} for e in events for t in parts.get(e.get("target"), [e.get("target")])[:1 if e.get("action") == "point" else None]]
     for m in out:
         if m.get("on"):
             m["on"] = [t for o in m["on"] for t in parts.get(o, [o])]
@@ -1241,7 +1301,7 @@ def split_opening(marks, events, px=250):
             ids = [x["id"] for x in two]
             marks = [*marks[:k], *two, *marks[k + 1:]]
             marks = [{**q, "on": [z for o in q["on"] for z in (ids if o == first else [o])]} if q.get("on") else q for q in marks]
-            return marks, [{**e, "target": z} for e in events for z in (ids if e.get("target") == first else [e.get("target")])]
+            return marks, [{**e, "target": z} for e in events for z in (ids[:1 if e.get("action") == "point" else None] if e.get("target") == first else [e.get("target")])]
     return marks, events
 
 
@@ -1283,13 +1343,23 @@ def unknown_props(value, schema, root=None, path="props"):
 def check_anchors(events, narration, actions):
     issues = []
     for i, e in enumerate(events):
-        if set(e) != {"anchor_phrase", "action", "target"}:
-            issues.append(f"event {i}: needs exactly anchor_phrase, action, target")
+        extra = {"for_s", "how"} if e.get("action") == "point" and "point" in actions else set()
+        if set(e) - extra != {"anchor_phrase", "action", "target"}:
+            issues.append(f"event {i}: needs exactly anchor_phrase, action, target" + (" and, only for point, for_s and how" if "point" in actions else ""))
             continue
+        if not isinstance(e.get("for_s", 2), int | float) or not 0.5 <= e.get("for_s", 2) <= 20:
+            issues.append(f"event {i}: for_s must be a number of seconds from 0.5 to 20")
+        if e.get("how", "trace") not in ("trace", "hold"):
+            issues.append(f"event {i}: how must be \"trace\" or \"hold\"")
         issues += once(e["anchor_phrase"], narration, f"event {i} ({e['action']} {e['target']}) anchor_phrase")
         if e["action"] not in actions:
             issues.append(f"event {i}: action \"{e['action']}\" is not one of {list(actions)}")
     return issues
+
+
+def offered(ls, sch):
+    """The actions the model may use. The schema lists `point` for every drawn look, but the gate refuses it where there is no pointer; it belongs to the paced way of drawing."""
+    return [a for a in sch["actions"][ls.template] if a != "point" or (ls.pace and ls.pointer)]
 
 
 def merge(spans, gap):
@@ -1336,6 +1406,7 @@ def activity(sc):
     other = [(f, f + dur) for f, _, _ in mv] + flowing(sc)
     length = {"emphasize": 20, "erase": 9, "swing": 8, "show": 45}
     other += [(e["frame"], e["frame"] + length[e["action"]]) for e in sc["events"] if e["action"] in length]
+    other += [(e["frame"], e["frame"] + e.get("for_s", 2) * FPS) for e in sc["events"] if e["action"] == "point"]
     return build, build + other
 
 
@@ -1384,12 +1455,12 @@ def scene_checks(ls, sc, want):
         if not big:
             out.append("the scene adds only small strokes; its main drawing should be at least 300 px across, better 500")
         live = [m["box"] for m in sc["marks"] if m["erase"] is None and not m["id"].startswith("ring_")]
-        if live and secs > 12:
+        if live and secs > 12 and not ls.pace:  # paced scenes get a quarter of the screen each
             w, h = max(b[2] for b in live) - min(b[0] for b in live), max(b[3] for b in live) - min(b[1] for b in live)
             if w * h < 0.35 * 1920 * 1080:
                 out.append(f"at the end the drawing covers a field of only {w}x{h} px of the 1920x1080 board; make it bigger or spread it out")
         if ls.hand:
-            long = sum(m["len"] for m in sc["marks"] if not m["carried"] and m["start"] is not None and m["start"] >= 0)
+            long = sum(m["len"] for m in sc["marks"] if not m["carried"] and not m.get("prepared") and m["start"] is not None and m["start"] >= 0)
             most = ls.hand * secs * 0.75
             if long > most:
                 out.append(f"{long:.0f} px of line to draw in {secs:.0f} s; this teacher would draw about {ls.hand * secs * 0.4:.0f}, at most {most:.0f}. Draw fewer or simpler things")
@@ -1499,6 +1570,21 @@ BEHAVIOUR = {
 }
 
 
+PACED_SCENE = """
+
+THIS LESSON'S DRAWING PACE (where it differs from anything above, this holds; all of it is checked)
+- The teacher draws little and points a lot. You get the phrases on which something may be drawn, with the seconds of pen for each; on every other phrase the pen points at what is
+  already on the board. Silence of the pen is right: never fill it with more drawing.
+- Pointing: {"anchor_phrase": "...", "action": "point", "target": "<id of a mark that is on the board by then>", "for_s": 2.5, "how": "trace"}. "trace" runs along the thing, "hold" stays on
+  one spot; for_s is 0.5 to 20. It makes no new ink. Point at the thing the words are about, also at things from earlier scenes. No stretch of more than 4 s without drawing or pointing.
+- Your new marks stay inside the part of the screen given below, words included; the rest is taken or kept free. It is about 860 x 460 px: one main drawing of 300 to 440 px and its label.
+  The rule about filling the whole canvas does not hold here.
+- People, animals and props are ready-made pictures: a mark {"id": "x1", "kind": "picture", "image": "<image key>", "x": .., "y": .., "w": .., "h": ..} that keeps the ratio of its box, has its
+  own `draw` event, and has its id in `props.prepared`: ["x1"]. It appears at once and costs no pen time. A `sketch` is drawn line by line and costs its full time.
+- Leave out `scroll`: the program moves the board. Boxes of what is on the board are given as they are after the move.
+- `rest_at`, beside `props` and `events`: the id of the mark the pen rests on when the scene ends. Optional; the last scene of the lesson needs it, on the thing the lesson is about."""
+
+
 def behaviour_text(ls):
     if ls.drawn:
         px = ls.hand or 1300
@@ -1519,7 +1605,7 @@ def wanted(ls, seconds):
     return a, max(a, round(seconds * mid / 60)), max(a + 1, math.ceil(seconds * hi / 60))
 
 
-def schema_text(template):
+def schema_text(template, paced=False):
     src = (REMOTION / "src/v3/schema.ts").read_text()
     a = src.index("// ---------- marks")
     b = src.index("export const DrawBoardProps")
@@ -1528,7 +1614,10 @@ def schema_text(template):
         c = src.index("/** A part of the persistent object")
         chunk += src[c:src.index("export type MorphObjectProps")]
     else:
-        chunk += src[b:src.index("export type DrawBoardProps")]
+        board = src[b:src.index("export type DrawBoardProps")]
+        if not paced:  # the props of the long board are for looks that draw at the teacher's pace; the text is then what it was before they existed
+            board = re.sub(r"\n(?:  /\*\*(?:[^*]|\*(?!/))*\*/\n)?  (?:scroll|prepared): [^\n]*", "", board).replace("\n  marks:", " marks:")
+        chunk += board
     return chunk
 
 
@@ -1540,9 +1629,9 @@ def scene_system(ls, sch, plan):
     ex = jload(ls.example)["scenes"] if ls.example.exists() else []
     ex = next(({k: s[k] for k in ("visual_idea", "props", "narration", "events")} for s in ex if s["template"] == ls.template and len(s["events"]) > 5), "(none)")
     return SCENE_SYSTEM.format(
-        look=LOOKS[ls.drawn], notes=teacher_notes(ls.teacher), cast=cast_text(plan), template=ls.template, actions=", ".join(sch["actions"][ls.template]),
-        schema=schema_text(ls.template), behaviour=behaviour_text(ls), late=LATE_S, char="0.5" if ls.drawn else "0.56",
-        tsize="60 to 90" if ls.drawn else "46 to 80", example=json.dumps(ex))
+        look=LOOKS[ls.drawn], notes=teacher_notes(ls.teacher), cast=cast_text(plan), template=ls.template, actions=", ".join(offered(ls, sch)),
+        schema=schema_text(ls.template, ls.pace), behaviour=behaviour_text(ls), late=LATE_S, char="0.5" if ls.drawn else "0.56",
+        tsize="60 to 90" if ls.drawn else "46 to 80", example=json.dumps(ex)) + (PACED_SCENE if ls.pace else "")
 
 
 def phrase_at(text, starts, t):
@@ -1573,6 +1662,44 @@ def checkpoint_scene(ls, s, side):
                        {"anchor_phrase": c["options_anchor"], "action": "show", "target": "options"}],
             "checkpoint": {"kind": "predict", "options": [{"id": o["id"], "text": o["text"], **({} if o["id"] == c["correct"] else {"why": o["why"]})} for o in c["options"]],
                            "correct": c["correct"], "resume_phrase": c["resume_phrase"], "think_s": 3.5, **({"write_s": WRITE_S} if ls.hand else {})}}
+
+
+def question_s(cp):
+    """Seconds the pen needs for a question on the board: (prompt, options), from what the compiler gives for a hand of 600 px a second: a little over 0.2 s
+    a letter of the prompt, 0.12 s a letter of an option, and a ring for each option."""
+    return 0.23 * len(cp["prompt"].replace(" ", "")), sum(0.12 * len(o["text"].replace(" ", "")) + 0.25 for o in cp["options"])
+
+
+def board_question(ls, s):
+    """The question written on the board of the scene before it. It starts early enough to be finished when the lesson stops."""
+    sc = checkpoint_scene(ls, s, "left")
+    text, al, c, spot = s["narration"], audio(ls, s["id"])["alignment"]["starts"], sc["checkpoint"], s["spot"]
+    prompt, options = question_s(s["checkpoint"])
+    stop = al[text.index(c["resume_phrase"])]
+    planned = {k: al[text.index(s["checkpoint"][f"{k}_anchor"])] for k in ("prompt", "options")}
+    wait = min(MAX_WRITE_S, max(WRITE_S, math.ceil(2 * (prompt + options + 0.5 - (stop - planned["prompt"]))) / 2))
+    at = {"options": max(0.0, min(planned["options"], stop + wait - options - 0.5))}
+    at["prompt"] = max(0.0, min(planned["prompt"], at["options"] - prompt))
+    phrase = {k: s["checkpoint"][f"{k}_anchor"] if at[k] == planned[k] else phrase_at(text, al, at[k]) for k in at}
+    begin = {k: al[text.index(p)] for k, p in phrase.items()}  # on a word, so a little earlier than asked: no more silence than is needed
+    c["write_s"] = min(wait, max(WRITE_S, math.ceil(2 * (max(begin["prompt"] + prompt, begin["options"]) + options + 0.5 - stop)) / 2))
+    return {**sc, "props": {"continues": s["continues"], **({"scroll": spot["scroll"]} if spot["scroll"] else {}), "prompt": sc["props"]["prompt"], "at": spot["at"], "width": 860},
+            "events": [{"anchor_phrase": phrase[k], "action": "show", "target": k} for k in ("prompt", "options")]}
+
+
+def question_scene(ls, s, side):
+    return board_question(ls, s) if ls.pace else checkpoint_scene(ls, s, side)
+
+
+def check_question(ls, done):
+    """A question on the board is made by the program, so it is only compiled and put through the layout gate. Returns (timeline, faults)."""
+    work = f"_work_{ls.prefix}"
+    jdump(ls.root / "scenes" / f"{work}.json", spec_of(ls, [*chain_of(done, done[-1]), done[-1]]))
+    tl = tool(ls, "timeline", ls.run, work, "video")
+    if tl["issues"]:
+        return None, tl["issues"]
+    node(ls, "scripts/gate.ts", "--run", ls.run, "--pack", work, "--mode", "video", "--length", "0-9999", check=False)
+    return with_start(tl["scenes"])[-1], [t for _, t in gate_issues(jload(ls.root / work / "gate_report.json")["exports"][0]["failures"], done[-1]["id"])]
 
 
 def chain_of(scenes, sc):
@@ -1696,7 +1823,7 @@ def try_scene(ls, sch, sketches, done, s, raw):
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         return None, [(10, f"unreadable reply: {type(e).__name__} {e}")], None
     sc = build_scene(ls, s, rep, marks, events)
-    issues = unknown_props(sc["props"], sch["props"][ls.template]) + check_anchors(events, s["narration"], sch["actions"][ls.template])
+    issues = unknown_props(sc["props"], sch["props"][ls.template]) + check_anchors(events, s["narration"], offered(ls, sch)) + board_props(ls, s, rep, marks)
     if ls.drawn:
         issues += [x for m in marks if m.get("kind") == "text" for x in unwritable(str(m.get("text")))]
     if rep["props"].get("continues") != s.get("continues"):
@@ -1713,7 +1840,7 @@ def try_scene(ls, sch, sketches, done, s, raw):
     items = s.get("must", [])
     issues = [(3, i) for i in scene_checks(ls, me, s["want"])] + [(SERIOUS, i) for i in late_strokes(me) + unwritten(ls, sc, me, items)] + [(1, i) for i in early_texts(ls, sc, me, items)]
     if ls.pace:
-        issues += [(SERIOUS, i) for i in pace_issues(ls, pace(ls, sc["narration"], me))]
+        issues += [(SERIOUS, i) for i in pace_issues(ls, pace(ls, sc["narration"], me)) + spot_issues(s, me)] + [(3, i) for i in idle_pen(ls, me)]
     node(ls, "scripts/gate.ts", "--run", ls.run, "--pack", work, "--mode", "video", "--length", "0-9999", check=False)
     issues += gate_issues(jload(ls.root / work / "gate_report.json")["exports"][0]["failures"], s["id"])
     issues = list(dict.fromkeys(issues))
@@ -1723,8 +1850,32 @@ def try_scene(ls, sch, sketches, done, s, raw):
 
 
 def build_scene(ls, s, rep, marks, events):
+    scroll, rest = (s.get("spot") or {}).get("scroll"), rep.get("rest_at") if ls.pace else None
+    if rest and not any(m.get("id") == rest for m in marks):  # a drawing in several lines
+        rest = next((m["id"] for m in marks if re.fullmatch(rf"{re.escape(str(rest))}_(\d+|a)", str(m.get("id")))), rest)
     return {"id": s["id"], "purpose": s["purpose"], "visual_idea": str(rep.get("visual_idea") or s["idea"]), "template": ls.template,
-            "props": {**rep["props"], "marks": marks}, "narration": s["narration"], "events": events}
+            "props": {**rep["props"], **({"scroll": scroll} if scroll else {}), "marks": marks}, "narration": s["narration"], "events": events, **({"rest_at": rest} if rest else {})}
+
+
+def board_props(ls, s, rep, marks):
+    """The props of the long board: only in paced lessons, and only as the board plan and the renderer allow."""
+    props = rep["props"]
+    if not ls.pace:
+        return [f"props.{k}: unknown prop" for k in ("scroll", "prepared") if k in props]
+    out = ["leave out `scroll`; the program moves the board"] if "scroll" in props else []
+    ready, pics = props.get("prepared", []), {m.get("id"): m for m in marks if m.get("kind") == "picture"}
+    out += [f"`prepared` names {i}, which is not a picture mark of this scene" for i in ready if i not in pics]
+    for i, m in pics.items():
+        box = s.get("images", {}).get(m.get("image"))
+        if i not in ready:
+            out.append(f"picture {i} must be in `prepared`")
+        if not box:
+            out.append(f"picture {i}: there is no image \"{m.get('image')}\"; use one of {sorted(s.get('images', {}))}")
+        elif abs(m["w"] / m["h"] / (box[0] / box[1]) - 1) > 0.1:
+            out.append(f"picture {i}: {m['w']}x{m['h']} does not keep the ratio of its box {box[0]}x{box[1]}")
+    if s.get("closing") and not rep.get("rest_at"):
+        out.append("this is the last scene: `rest_at` must name the mark the pen rests on")
+    return out
 
 
 def accepted(issues, r):
@@ -1747,11 +1898,13 @@ def with_start(scenes):
     return scenes
 
 
-def board_text(ls, me):
-    """What the next scene finds on the canvas."""
+def board_text(ls, me, scroll=0):
+    """What the next scene finds on the canvas, after the board has moved up by `scroll`."""
     if me is None:
         return "The canvas is empty."
     live = [m for m in me["marks"] if m["erase"] is None]
+    if scroll or ls.pace:
+        live = [m for m in ({**m, "box": [m["box"][0], m["box"][1] - scroll, m["box"][2], m["box"][3] - scroll]} for m in live) if in_sight(m)]
     if ls.drawn:
         return "Already on the board (id, kind, box x0,y0,x1,y1):\n" + "\n".join(
             f"- {m['id']} {m['kind']}{' ' + json.dumps(m['text']) if m.get('text') else ''} {m['color']} {m['box']}" for m in live)
@@ -1767,7 +1920,8 @@ def scene_user(ls, plan, i, pics):
     s = plan["scenes"][i]
     use = [p for p in pics.values() if p["use"] == "board"]
     cost = {p["name"]: f", {p['px_per_width'] * 500 / ls.hand:.0f} s to draw at w 500" if ls.hand and p.get("px_per_width") else "" for p in use}
-    what = "\n".join(f"- {p['name'] if ls.drawn else p['key']} (box {p['box'][0]}x{p['box'][1]}{cost[p['name']]}): {p['shows'][:200]}" for p in use) or "- none"
+    key = {p["name"]: f", image key {p['key']}" if ls.pace else "" for p in use}
+    what = "\n".join(f"- {p['name'] if ls.drawn else p['key']}{key[p['name']]} (box {p['box'][0]}x{p['box'][1]}{cost[p['name']]}): {p['shows'][:200]}" for p in use) or "- none"
     story = "\n".join(f"{k + 1}. {q['idea']}" for k, q in enumerate(plan["scenes"]))
     said = "".join(f"\nA reader of this plan remarked: {p['problem']} Suggested: {p['fix']}" for p in plan.get("remarks", []) if p["scene"] == i + 1)
     return f"""{'Drawings' if ls.drawn else 'Pictures'} you may place:
@@ -1789,7 +1943,7 @@ Ids of new marks{'' if ls.drawn else ', states and parts'} start with "{s['id'].
 def situation(ls, tls, s, done, secs, timed):
     """What a scene finds when it starts: the board, and how the voice says its words. A change here alone does not throw the scene away."""
     colours = ", ".join(dict.fromkeys(f"{m['text']} = {m.get('color', 'ink')}" for d in done for m in d["props"].get("marks", []) if m["kind"] == "text")) or "none"
-    return board_text(ls, tls.get(s["continues"])) + ("" if ls.one_pen else f"\nLabel colours used so far (keep one colour per thing): {colours}") + f"""
+    return board_text(ls, tls.get(s["continues"]), (s.get("spot") or {}).get("scroll", 0)) + ("" if ls.one_pen else f"\nLabel colours used so far (keep one colour per thing): {colours}") + f"""
 
 Narration ({secs:.1f} s, each word with the second it starts):
 {timed}
@@ -1869,7 +2023,7 @@ def stage_scenes(ls, plan, pics, remarks=None):
     """Every scene in order. Returns (scenes, defects that survived every round). `remarks`: {scene id: what a later look at the lesson found}."""
     remarks, checks = remarks or {}, checks_version(ls.pace)
     ls.process.pop("trusted_saved_judgements", None)
-    must = stage(ls.state / "must.json", digest([s["narration"] for s in plan["scenes"]], [s["idea"] for s in plan["scenes"]], MUST_SYSTEM, WRITER), lambda: stage_must(ls, plan))
+    must = stage(ls.state / "must.json", digest([s["narration"] for s in plan["scenes"]], [s["idea"] for s in plan["scenes"]], MUST_SYSTEM, WRITER, *(["paced"] if ls.pace else [])), lambda: stage_must(ls, plan))
     sch = tool(ls, "schema")
     system = scene_system(ls, sch, plan)
     sketches = {p["name"]: p for p in pics.values() if p.get("strokes")}
@@ -1880,19 +2034,31 @@ def stage_scenes(ls, plan, pics, remarks=None):
     done, tls, last_on, side = [], {}, {}, "left"
     defects = [{"scene": plan["scenes"][p["scene"] - 1]["id"], "stage": "question", "what": p["problem"]} for p in plan.get("remarks", [])
                if p["serious"] and plan["scenes"][p["scene"] - 1]["checkpoint"]]
+    if ls.pace:
+        for s, spot in zip(plan["scenes"], lay_out(ls, plan, [timed_words(ls, s["id"])[0] for s in plan["scenes"]], must), strict=True):
+            s["spot"], s["images"], s["closing"] = spot, {p["key"]: p["box"] for p in pics.values() if p["use"] == "board"}, s is plan["scenes"][-1]
     for i, s in enumerate(plan["scenes"]):
+        board_no = s["spot"]["board"] if ls.pace else s.get("board")
         if s["checkpoint"]:
-            done.append(checkpoint_scene(ls, s, side))
+            s["continues"] = last_on.get(board_no)
+            done.append(question_scene(ls, s, side))
             side = "right" if side == "left" else "left"
+            if ls.pace:
+                tls[s["id"]], faults = check_question(ls, done)
+                last_on[board_no] = s["id"]
+                defects += [{"scene": s["id"], "stage": "question", "what": t} for t in faults]
+                for t in faults:
+                    ls.log(f"{s['id']}: {t[:260]}")
             continue
         f = ls.state / "scenes" / f"{s['id']}.json"
         secs, timed = timed_words(ls, s["id"])
-        s["continues"], s["want"] = last_on.get(s["board"]), wanted(ls, secs)
+        s["continues"], s["want"] = last_on.get(board_no), wanted(ls, secs)
         user, board, notes = scene_user(ls, plan, i, pics), situation(ls, tls, s, done, secs, timed), remarks.get(s["id"], [])
         s["meant"] = f"\n\nHow recurring things are drawn in this lesson; that is settled, so do not object to it:\n{cast_text(plan)}" + (
-            "\n\nA look at the whole lesson asked for this. Report it as serious if it is not done:\n- " + "\n- ".join(notes) if notes else "")
+            "\n\nA look at the whole lesson asked for this. Report it as serious if it is not done:\n- " + "\n- ".join(notes) if notes else "") + (
+            "\n\nIn this lesson the pen mostly points at what is on the board already, and that counts as showing it. Do not ask for more drawing where it is there." if ls.pace else "")
         s["must"] = must.get(s["id"], [])
-        board += must_text(ls, s["id"], s["must"]) + (pace_text(ls) if ls.pace else "")
+        board += must_text(ls, s["id"], s["must"]) + (pace_text(ls, s["spot"]) if ls.pace else "")
         base = scene_key(system, user, pics)
         b = jload(f) if f.exists() else {}
         old = b if b.get("base") == base else None
@@ -1903,7 +2069,7 @@ def stage_scenes(ls, plan, pics, remarks=None):
         elif old.get("checks") != checks:
             ls.process.setdefault("trusted_saved_judgements", {"why": ls.trust, "scenes": []})["scenes"].append(s["id"])
         done.append(b["scene"])
-        tls[s["id"]], last_on[s["board"]] = b["timeline"], s["id"]
+        tls[s["id"]], last_on[board_no] = b["timeline"], s["id"]
         defects += [{"scene": s["id"], "stage": "scenes", "what": t} for t in b["unresolved"]]
     if "trusted_saved_judgements" in ls.process:
         ls.log(f"--trust-saved-judgements ({ls.trust}): not checked again although the checks or the renderer changed: {', '.join(ls.process['trusted_saved_judgements']['scenes'])}")
@@ -1931,7 +2097,9 @@ def consistency(ls, plan, scenes):
     user = f"How recurring things are meant to look:\n{cast_text(plan)}\n\n" + "\n".join(
         f"Images {2 * i + 1} and {2 * i + 2}: scene {i + 1}{' (question)' if s['template'] == 'checkpoint' else ''}: {s['narration']}" for i, s in enumerate(scenes))
     user += ("\n\nOn a question scene only the small picture beside the options can be redrawn, and it must not give the answer away. If something is missing from the drawing "
-             "that goes on after a question, report it for the first ordinary scene after that question.")
+             "that goes on after a question, report it for the first ordinary scene after that question.") if not ls.pace else (
+             "\n\nThe questions are handwritten on the board and cannot be redrawn; what is wrong there is reported for the ordinary scene before it. The board moves up when it is full. "
+             "The pen mostly points at what is there already; do not ask for more drawing where it is.")
     schema = obj(defects=arr(obj(scene=INT, what=STR, fix=STR, serious={"type": "boolean"})))
     got = json.loads(ask(ls.root, CONSISTENCY_SYSTEM.format(look=look_text(ls)), user, model=JUDGE, schema=schema, images=pics, effort="high"))["defects"]
     return [{**d, "scene": scenes[d["scene"] - 1]["id"]} for d in got if 1 <= d["scene"] <= len(scenes)]
@@ -1995,6 +2163,14 @@ def make_lesson(ls, plan, look=True):
         pics = stage_pictures(ls, plan, book["remarks"])
         scenes, defects = stage_scenes(ls, plan, pics, book["remarks"])
         defects += [{"scene": p["name"], "stage": "pictures", "what": f"picture does not match its brief: {t}"} for p in pics.values() for t in p["unresolved"]]
+        if ls.pace:
+            jdump(ls.root / "scenes" / f"_work_{ls.prefix}.json", spec_of(ls, scenes))
+            got = tool(ls, "pace", ls.run, f"_work_{ls.prefix}", "video")
+            off = got["issues"] or pace_off(ls, got["like_measure_look"])
+            ls.log(f"drawing pace of the whole lesson: {got.get('like_measure_look')}; {off or 'within the teacher range'}")
+            if off:  # not worth a paid look before this is right
+                ls.process["whole_lesson_look"] = {"done_on_this_version": False, "why": "the drawing pace was out of range", "earlier_looks_that_led_to_changes": book["looks"]}
+                return pics, scenes, defects + [{"scene": "whole lesson", "stage": "drawing pace", "what": t} for t in off]
         if not look:
             ls.log("the look at the whole lesson was left out (--skip-look)")
             ls.process["whole_lesson_look"] = {"done_on_this_version": False, "why": "--skip-look", "earlier_looks_that_led_to_changes": book["looks"]}
@@ -2014,38 +2190,206 @@ def make_lesson(ls, plan, look=True):
 
 
 # --------------------------------------------------------------------------- drawing pace (off unless asked for)
-PACE_SHARE = 0.25  # most of a scene's time with the pen down; the lecturer measured has a median of 0.15, up to 0.31
+PACE_SHARE = 0.25  # share of a scene with the pen down to aim for; the limit is the top of the teacher's range
+MARK_GAP_S = 0.8  # strokes closer than this look like one (as in the profiler)
+QUESTION_WORDS, GATE_WORDS = 7, 12  # most words of a question on the board; most words in view, by the layout gate
+MAX_WRITE_S = 5.0  # longest silence the renderer allows for writing a question
+COLUMNS, ROWS_Y = ((60, 930), (990, 1860)), ((60, 520), (560, 1020))
+CLEARED = 0.4  # a board with less than this share of its ink left in view counts as a new one
+
+
+def phrases_of(narration, starts):
+    """[{text, at}]: the narration cut at commas and full stops, with the second each piece begins."""
+    return [{"text": m.group().strip(), "at": starts[m.start()]} for m in re.finditer(r"\S.*?(?:[,;:.?!]+(?=\s|$)|$)", narration, re.S)]
 
 
 def pace(ls, narration, sc):
-    """How busy the pen is in one compiled scene. A line belongs to the phrase that calls for it, even if the pen gets to it later."""
-    lead, starts = sc["speech"][0], audio(ls, sc["id"])["alignment"]["starts"]
-    phrases = [{"text": m.group().strip(), "at": starts[m.start()], "pen_s": 0.0, "things": set()} for m in re.finditer(r"\S.*?(?:[,;:.?!]+(?=\s|$)|$)", narration, re.S)]
+    """How busy the pen is in one compiled scene. A line belongs to the phrase that calls for it, even if the pen gets to it later. Prepared pictures cost no pen time."""
+    lead = sc["speech"][0]
+    phrases = [{**p, "pen_s": 0.0, "things": set()} for p in phrases_of(narration, audio(ls, sc["id"])["alignment"]["starts"])]
     called = {e["target"]: e["frame"] for e in sc["events"] if e["action"] == "draw"}
-    own = [m for m in sc["marks"] if not m["carried"] and m["start"] is not None and m["start"] >= 0]
+    own = [m for m in sc["marks"] if not m["carried"] and not m.get("prepared") and m["start"] is not None and m["start"] >= 0]
     for m in own:
         t = (called.get(m["id"], m["start"]) - lead) / FPS
         p = [q for q in phrases if q["at"] <= t + 0.05] or phrases[:1]
         p[-1]["pen_s"] += m["dur"] / FPS
         p[-1]["things"].add(re.sub(r"(_\d+)?(_[ab])?$", "", m["id"]) if not m["id"].startswith("ring_") else m["id"])
-    down = merge([(m["start"], m["start"] + m["dur"]) for m in own], 0)
+    spans = [(m["start"], m["start"] + m["dur"]) for m in own]
+    down = merge(spans, 0)
     ends = [0, *[b for _, b in down]]
     rests = [a - b for (a, _), b in zip([*down, (sc["duration"], 0)], ends, strict=True)]
     secs = sc["duration"] / FPS
     return {"id": sc["id"], "seconds": round(secs, 1), "pen_down_s": round(sum(b - a for a, b in down) / FPS, 1), "share": round(sum(b - a for a, b in down) / sc["duration"], 2),
             "marks": len(own), "ink_px": round(sum(m["len"] for m in own)), "longest_rest_s": round(max(rests) / FPS, 1),
+            "longest_mark_s": round(max((b - a for a, b in merge(spans, MARK_GAP_S * FPS)), default=0) / FPS, 1),
             "phrases": [{**p, "things": len(p["things"]), "pen_s": round(p["pen_s"], 1)} for p in phrases]}
 
 
+def most_share(ls):
+    return round(ls.pace_target.get("build_time_fraction", (0, 0, 0.31))[2], 2)
+
+
 def pace_issues(ls, r):
-    most = ls.target["element_build_s"][0]
+    most = ls.target["element_build_s"][2]
     out = [f"the pen draws for {p['pen_s']} s on the phrase \"{p['text'][:60]}\"; at most {most} s: draw less there, or point at what stands there already" for p in r["phrases"] if p["pen_s"] > most]
-    return out + ([f"the pen is down for {r['share']:.0%} of the scene; at most {PACE_SHARE:.0%}. Let it rest and point"] if r["share"] > PACE_SHARE else [])
+    if not out and r["longest_mark_s"] > most + PACE_ROWS["element_build_s_median"][1]:
+        out.append(f"the pen goes on for {r['longest_mark_s']} s without a break; let it rest for a second between things, or draw less")
+    return out + ([f"the pen is down for {r['share']:.0%} of the scene; at most {most_share(ls):.0%}. Let it rest and point"] if r["share"] > most_share(ls) else [])
 
 
-def pace_text(ls):
-    return (f"\n\nDrawing pace, checked: each phrase (up to a comma or full stop) may call for at most {ls.target['element_build_s'][0]} s of drawing, and the pen may be down for at most "
-            f"{PACE_SHARE:.0%} of the scene. Draw only what the explanation needs; elsewhere use `emphasize` on what stands there already.")
+def pace_off(ls, like):
+    """The whole lesson against the teacher: `like` is the gate's `pace.like_measure_look`, an estimate, so its known error is allowed on both sides."""
+    out = []
+    for k, (_, slack) in PACE_ROWS.items():
+        if k in ls.pace_target and like.get(k) is not None:
+            lo, hi = ls.pace_target[k][1:]
+            if not lo - slack <= like[k] <= hi + slack:
+                out.append(f"{k.replace('_', ' ')}: {like[k]}, the teacher's range is {lo} to {hi}")
+    return out
+
+
+def idle_pen(ls, sc):
+    """Stretches of speech without new ink are how this teacher talks, as long as the pen points at something and not for longer than was measured."""
+    a, b = sc["speech"]
+    ink = merge([(m["start"], m["start"] + m["dur"]) for m in sc["marks"] if not m["carried"] and m["start"] is not None], 0)
+    points = [(e["frame"], e["frame"] + (e.get("for_s", 2) if e["action"] == "point" else 1) * FPS) for e in sc["events"] if e["action"] in ("point", "emphasize")]
+    most, out, t = ls.pace_target.get("no_new_content_hold_p95_s", (MAX_STILL_S,))[0], [], a
+    for s, e in [*ink, [b, b]]:
+        if s - t > most * FPS:
+            out.append(f"nothing new is drawn from {(t - a) / FPS:.1f} s to {(s - a) / FPS:.1f} s; this teacher goes at most {most:.0f} s")
+        else:
+            u = t
+            for x, y in [*sorted(p for p in points if t <= p[0] < s), (s, s)]:
+                if x - u > MAX_STILL_S * FPS:
+                    out.append(f"the pen neither draws nor points from {(u - a) / FPS:.1f} s to {(x - a) / FPS:.1f} s; point at what is being said")
+                u = max(u, y)
+        t = max(t, e)
+    return out
+
+
+def spot_issues(s, sc):
+    """New marks keep to the scene's own part of the board and to its share of the words, or the question and the scenes after it have no room."""
+    spot = s.get("spot")
+    if not spot:
+        return []
+    (x0, y0, x1, y1), own = spot["area"], [m for m in sc["marks"] if not m["carried"] and not m["id"].startswith("ring_")]
+    out = [f"{m['id']} {m['box']} leaves this scene's part of the board, x {x0}-{x1}, y {y0}-{y1}" for m in own if m["box"][0] < x0 - 30 or m["box"][1] < y0 - 30 or m["box"][2] > x1 + 30 or m["box"][3] > y1 + 30]
+    n = sum(len(words(m["text"])) for m in own if m.get("text") and m["erase"] is None)
+    return out + ([f"{n} written words stay on the board; this scene has room for {spot['words']}. Erase one that is no longer needed, or leave it out"] if n > spot["words"] else [])
+
+
+# ---- the board plan: which scenes share a board, where each one goes, how long the pen may draw
+def boards_for(seconds):
+    """Two or three boards for a lesson of three minutes."""
+    return max(1, round(seconds / 75))
+
+
+def share_boards(numbers, secs, questions, n):
+    """Board of each scene: the plan's own boards, neighbours joined until about `n` are left, as even in length as they can be. A question never opens a board."""
+    cuts = [i for i in range(1, len(numbers)) if numbers[i] != numbers[i - 1] and not questions[i]]
+    want = sum(secs) / n
+    best = min(itertools.combinations(cuts, min(n - 1, len(cuts))), key=lambda c: sum((sum(secs[a:b]) - want) ** 2 for a, b in pairwise([0, *c, len(numbers)])))
+    return [sum(i >= c for c in best) + 1 for i in range(len(numbers))]
+
+
+def lay_out(ls, plan, secs, must=None):
+    """For every scene: board, scroll, its part of the screen, words it may leave there, and which phrases are drawn or pointed. The same plan gives the same answer; no model."""
+    scenes, qs = plan["scenes"], [bool(s["checkpoint"]) for s in plan["scenes"]]
+    boards = share_boards([s["board"] for s in scenes], secs, qs, boards_for(sum(secs)))
+    out, row, col = [], 0, 0
+    for i, q in enumerate(qs):
+        if i == 0 or boards[i] != boards[i - 1]:
+            row, col = 0, 0
+        elif q or qs[i - 1] or col == 1 or (i > 1 and qs[i - 2]):  # a question and the scene after it have a row each: the question's words nearly fill what the gate allows
+            row, col = row + 1, 0
+        else:
+            col = 1
+        low = min(row, 1)
+        alone = row > 0 and qs[i - 1]
+        (x0, x1), (y0, y1) = (COLUMNS[0][0], COLUMNS[1][1]) if alone else COLUMNS[col], ROWS_Y[low]
+        out.append({"board": boards[i], "row": row, "scroll": 540 if row > 1 and col == 0 else 0, "area": [x0, y0, x1, y1], "where": f"{('upper', 'lower')[low]} {'half' if alone else ('left', 'right')[col]}",
+                    **({"at": [110, (40, 540)[low]]} if q else {})})
+    for i, b in enumerate(out):  # words: every view of two rows has to stay under the gate's limit
+        views = [[k for k, c in enumerate(out) if c["board"] == b["board"] and c["row"] in (r - 1, r)] for r in (b["row"], b["row"] + 1)]
+        b["words"] = QUESTION_WORDS if qs[i] else min((GATE_WORDS - (QUESTION_WORDS + 1) * sum(qs[k] for k in v)) // sum(not qs[k] for k in v) for v in views)
+    writing = [sum(question_s(s["checkpoint"])) if s["checkpoint"] else 0 for s in scenes]
+    free = sum(x for x, q in zip(secs, qs, strict=True) if not q)
+    share = max(0.1, min(PACE_SHARE, (0.28 * sum(secs) - sum(writing)) / free))  # what the questions take is taken from the scenes
+    for i, (s, b) in enumerate(zip(scenes, out, strict=True)):
+        b["seconds"], b["pen_s"] = round(secs[i], 1), round(writing[i] if qs[i] else secs[i] * share, 1)
+        if not qs[i]:
+            b["phrases"] = ink_budget(ls, s, b["pen_s"], secs[i], (must or {}).get(s["id"], []))
+    return out
+
+
+def ink_budget(ls, s, pen_s, secs, items):
+    """The scene's phrases, each marked `draw` with its seconds of pen, or `point`. Phrases that name what must be seen come first, then the opening one."""
+    ph, aim = phrases_of(s["narration"], audio(ls, s["id"])["alignment"]["starts"]), ls.target["element_build_s"][0]
+    n = min(len(ph), max(1, round(pen_s / aim)))
+    for p, q in zip(ph, [*ph[1:], {"at": secs}], strict=True):
+        p["secs"] = round(q["at"] - p["at"], 1)
+    said = [(said_at(ls, s["id"], it["words"]), it) for it in items if it["how"] != "skip"]
+    for k, p in enumerate(ph):
+        mine = [it for t, it in said if p["at"] <= t < p["at"] + p["secs"]]
+        p["names"] = [it["write"] or it["thing"] for it in mine]
+        p["weight"] = (sum(3 if it["how"] == "written" else 2 for it in mine), k == 0, p["secs"])
+    draw, order = [], sorted(range(len(ph)), key=lambda k: ph[k]["weight"], reverse=True)
+    for k in order:  # not two in a row while there is a choice: they would look like one long stroke
+        if len(draw) < n and not any(abs(ph[k]["at"] - ph[d]["at"]) < aim + MARK_GAP_S for d in draw):
+            draw.append(k)
+    each = round(min(aim, pen_s / max(1, len(draw))), 1)
+    return [{"text": p["text"], "at": round(p["at"], 1), "secs": p["secs"], "do": "draw" if k in draw else "point", "pen_s": each if k in draw else 0, "names": p["names"]} for k, p in enumerate(ph)]
+
+
+def new_boards_at(ls, plan, spots):
+    """Seconds at which the profiler would see a cleared board, from the planned ink: a new board, or a move that leaves too little of the old one in view."""
+    t, out, ink = 0.0, [], [b["pen_s"] for b in spots]
+    for i, b in enumerate(spots):
+        def view(row, b=b, i=i):
+            return sum(ink[k] for k in range(i) if spots[k]["board"] == b["board"] and spots[k]["row"] in (row - 1, row))
+        if i and (b["board"] != spots[i - 1]["board"] or (b["scroll"] and sum(ink[k] for k in range(i) if spots[k]["board"] == b["board"] and spots[k]["row"] == b["row"] - 1) < CLEARED * view(b["row"] - 1))):
+            out.append(round(t, 1))
+        t += b["seconds"]
+    return out
+
+
+def pace_text(ls, spot):
+    (x0, y0, x1, y1), aim = spot["area"], ls.target["element_build_s"][0]
+    return (f"\n\nBOARD AND PEN, checked: this scene's part of the screen is the {spot['where']}: x {x0}-{x1}, y {y0}-{y1}. At most {spot['words']} written words may stay there. "
+            f"The pen may be down for about {spot['pen_s']} s in all (never over {most_share(ls):.0%} of the scene), about {aim} s on one phrase. A suggestion, phrase by phrase; you may draw on another "
+            "phrase if the words call for it there, within the same total:\n"
+            + "\n".join(f"- {p['at']:.1f} s \"{p['text']}\": " + (f"draw, {p['pen_s']} s of pen" if p["do"] == "draw" else "point") + (f" (named here: {', '.join(p['names'])})" if p["names"] else "") for p in spot["phrases"]))
+
+
+def board_report(ls):
+    """What the planner would ask for, from the saved plan and voice of a lesson. Only its fixed rules: no model calls, nothing is written into the lesson."""
+    plan, f = jload(ls.state / "plan.json")["result"], ls.state / "must.json"
+    must = jload(f)["result"] if f.exists() else {}
+    secs = [timed_words(ls, s["id"])[0] for s in plan["scenes"]]
+    spots = lay_out(ls, plan, secs, must)
+    total, pen = sum(secs), sum(b["pen_s"] for b in spots)
+    for n in sorted({b["board"] for b in spots}):
+        mine = [(s, b) for s, b in zip(plan["scenes"], spots, strict=True) if b["board"] == n]
+        print(f"\nBOARD {n}: {len(mine)} scenes, {sum(b['seconds'] for _, b in mine):.0f} s")
+        for s, b in mine:
+            move = f", the board first moves up {b['scroll']} px" if b["scroll"] else ""
+            print(f"  {s['id']} ({b['seconds']} s) {b['where']}{move}")
+            if s["checkpoint"]:
+                n_words = sum(len(words(x)) for x in [s["checkpoint"]["prompt"], *[o["text"] for o in s["checkpoint"]["options"]]])
+                print(f"    question written on the board, about {b['pen_s']} s of pen, {n_words} words" + (f" (over {QUESTION_WORDS}: would be shortened)" if n_words > QUESTION_WORDS else ""))
+                continue
+            n_must = sum(len(words(it["write"])) for it in must.get(s["id"], []) if it["how"] == "written")
+            ready = [p for p in s["pictures"] if any(q["name"] == p and q["use"] == "board" for q in plan["pictures"])]
+            print(f"    pen {b['pen_s']} s; room for {b['words']} written words" + (f" (the saved list wants {n_must})" if n_must > b["words"] else "") + (f"; ready-made: {', '.join(ready)}" if ready else ""))
+            for p in b["phrases"]:
+                print(f"    {p['at']:5.1f} s  {'DRAW ' + str(p['pen_s']) + ' s' if p['do'] == 'draw' else 'point     '}  {p['text'][:70]}" + (f"   <- {', '.join(p['names'])}" if p["names"] else ""))
+    at = new_boards_at(ls, plan, spots)
+    gaps = sorted(b - a for a, b in pairwise([0, *at, total]))
+    print(f"\nWHOLE LESSON, {total:.0f} s: {spots[-1]['board']} boards; pen down {pen:.0f} s = {pen / total:.0%} (teacher {ls.pace_target.get('build_time_fraction')}); "
+          f"{sum(p['do'] == 'draw' for b in spots for p in b.get('phrases', []))} things drawn, {sum(p['do'] == 'point' for b in spots for p in b.get('phrases', []))} phrases pointed; "
+          f"boards seen as new at {at} s, median {statistics.median(gaps):.0f} s apart (teacher {ls.pace_target.get('seconds_between_clears')})")
+    print("The pen rests on the main thing of the last scene (rest_at). What is drawn, and the shorter questions, come from the model and are not shown here.")
+    return spots
 
 
 def pace_report(ls):
@@ -2164,7 +2508,7 @@ def hand_edits(ls, plan, pics, scenes):
     side, out = "left", []
     for s, sc in zip(plan["scenes"], scenes, strict=True):
         if s["checkpoint"]:
-            same = checkpoint_scene(ls, s, side) == sc
+            same = question_scene(ls, s, side) == sc
             side = "right" if side == "left" else "left"
         else:
             raw = jload(ls.state / "scenes" / f"{s['id']}.json")["raw"]
@@ -2227,6 +2571,13 @@ def stage_final(ls, scenes, length, defects=(), allow=False, weak=()):
     rep = jload(ls.out / "gate_report.json")
     ls.log("gate: " + r.stdout.strip()[:1500])
     passed = rep["pass"]
+    if ls.pace:
+        known = {d["what"] for d in defects}
+        slow = [{"scene": "whole lesson", "stage": "drawing pace", "what": t} for t in pace_off(ls, rep["exports"][0]["pace"]["like_measure_look"]) if t not in known]
+        defects = [*defects, *slow]
+        if slow and not allow:
+            report_defects(ls, defects, weak)
+            raise SystemExit("the drawing pace is not the teacher's:\n" + "\n".join(f"- {d['what']}" for d in slow))
     report_defects(ls, list(defects), weak)
     if not passed:
         bad = sorted({f["scene"] for e in rep["exports"] for f in e["failures"]})
@@ -2350,7 +2701,10 @@ def reskin(ls, name, canvas, pics, scenes):
         (alt.root / "assets" / "img" / f"{img}_{p['name']}.svg").write_text(strokes_svg({"strokes": p["strokes"]}, p["box"], colors))
     scenes = json.loads(json.dumps(scenes))
     for s in scenes:
-        if s["template"] == "checkpoint":
+        for m in s["props"].get("marks", []):
+            if m["kind"] == "picture":
+                m["image"] = f"{img}_" + m["image"].removeprefix(f"{ls.prefix}_")
+        if s["template"] == "checkpoint" and "image" in s["props"]:
             s["props"]["image"] = f"{img}_" + s["props"]["image"].removeprefix(f"{ls.prefix}_")
     return alt, scenes
 
@@ -2374,7 +2728,8 @@ def main():
     ap.add_argument("--canvas", type=Path, help="style pack whose canvas --reskin takes")
     ap.add_argument("--skip-look", action="store_true", help="leave out the paid look at the whole lesson; say so wherever the result is described")
     ap.add_argument("--trust-saved-judgements", metavar="WHY", default="", help="reuse saved scenes although the checks or the renderer changed; the reason is written into the reports")
-    ap.add_argument("--pace-checks", action="store_true", help="hand-drawn looks: pen time per phrase and pen-down share per scene become serious checks")
+    ap.add_argument("--pace-checks", action="store_true", help="looks with a hand, a pointer and a scrolling board: plan and check the teacher's drawing pace (few boards, little ink, pointing, questions on the board)")
+    ap.add_argument("--board-report", action="store_true", help="only print the board plan and ink budgets --pace-checks would ask for, from the saved plan; no model calls, builds nothing")
     ap.add_argument("--pace-report", action="store_true", help="only print how the finished lesson scores on the drawing pace; no model calls, builds nothing")
     ap.add_argument("--allow-defects", action="store_true", help="finish even if a serious defect is unresolved; it is still listed")
     args = ap.parse_args()
@@ -2385,10 +2740,12 @@ def main():
     if not 0.7 <= args.speed <= 1.2:
         ap.error("--speed must be from 0.7 to 1.2")
     ls = Lesson(args.run, args.name, args.teacher, args.title, args.look.resolve(), speed=args.speed)
-    if args.pace_report:
-        pace_report(ls)
+    if (args.pace_checks or args.board_report) and not ls.can_pace:
+        ap.error("the drawing pace needs a look with a hand, a pointer and a scrolling board")
+    if args.pace_report or args.board_report:
+        (pace_report if args.pace_report else board_report)(ls)
         return
-    ls.trust, ls.pace = args.trust_saved_judgements.strip(), args.pace_checks and bool(ls.hand)
+    ls.trust, ls.pace = args.trust_saved_judgements.strip(), args.pace_checks
     if ls.pace:
         ls.process["pace_checks"] = True
     if args.reskin:
