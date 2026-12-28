@@ -10,7 +10,7 @@
  *   overlap      text over text, over a picture/block, or crossed by a line it is not declared "on"
  *   contrast     below 4.5:1, any size, against the actual pixels behind it
  *   font         under 28 px at 1080p (handwriting is measured by cap height, scaled to the same optical size)
- *   words        more than 12 words on screen
+ *   words        more than 12 words on screen; a question written on the board is counted apart from them, up to 16 (prompt, options and "Think")
  *   no_picture   words on screen with no picture, shape or line
  *   empty        nothing on screen for more than 0.7 s at the start of a scene
  *   thin         more than 1 s into a scene, the only thing on screen is one line, or words alone
@@ -29,13 +29,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { PNG } from "pngjs";
 import { HEAD_S, imageKeys, wordsOf, type Compiled, type CompiledScene } from "../src/v3/compile";
+import { isQuestionWord } from "../src/v3/board";
 import { SCROLL_AT } from "../src/v3/kit";
 import { drawingPace } from "../src/v3/pace";
 import { args, assetsDir, compileRun, loadSpec, runDir, writeJson } from "./lib";
 import { openSession, type Session } from "./remotion";
 
 export const LIMITS = {
-  safe_margin_px: 40, min_font_px: 28, contrast: 4.5, max_words: 12, max_event_offset_s: 0.3, max_empty_s: 0.7, min_s: 120, max_s: 180, samples_per_s: 2,
+  safe_margin_px: 40, min_font_px: 28, contrast: 4.5, max_words: 12, /** a question written on the board, on its own */ max_question_words: 16, max_event_offset_s: 0.3, max_empty_s: 0.7, min_s: 120, max_s: 180, samples_per_s: 2,
   max_still_s: 4, /** share of the canvas that must differ between two samples to count as a visual change */ min_change: 0.0008, thin_after_s: 1, /** how far a drawing may reach past the edge of its box: antialiasing only */ max_cut_px: 1,
   /** packs with behaviour.hand: the pen may run 2 s behind; a little more is rounding */ max_hand_lag_s: 2.2,
   /** packs with behaviour.pointer: the pen never stops for longer than this, think pauses included; the pen is tiny, so the bar for "changed" is lower */ pointer_max_still_s: 2, pointer_min_change: 0.00005,
@@ -92,7 +93,7 @@ function staticChecks(run: string, pack: string, compiled: Compiled): Failure[] 
   return out;
 }
 
-function checkFrame(s: CompiledScene, frame: number, all: El[], png: PNG, isLast: boolean, fps: number) {
+function checkFrame(s: CompiledScene, frame: number, all: El[], png: PNG, isLast: boolean, fps: number, questions: CompiledScene[]) {
   const penBox = all.find((e) => e.scene === s.id && e.kind === "pen")?.rect; // the resting pen is not content, and its own pixels are not a word's background
   const els = all.filter((e) => e.scene === s.id && e.kind !== "pen"); // the previous scene is still dissolving during the first half second
   const fails: Failure[] = []; const fail = (check: string, detail: string) => fails.push({ scene: s.id, frame, check, detail });
@@ -102,8 +103,11 @@ function checkFrame(s: CompiledScene, frame: number, all: El[], png: PNG, isLast
   const texts = shown.filter((e) => e.kind === "text"); const pics = shown.filter((e) => e.kind !== "text");
   const M = LIMITS.safe_margin_px; let minContrast = Infinity; let minFont = Infinity;
 
-  const words = texts.reduce((n, t) => n + wordsOf(t.words ?? "").length, 0);
-  if (words > LIMITS.max_words) fail("words", `${words} words on screen: ${texts.map((t) => `"${t.words}"`).join(" ")}`);
+  const count = (l: El[]) => l.reduce((n, t) => n + wordsOf(t.words ?? "").length, 0); const list = (l: El[]) => l.map((t) => `"${t.words}"`).join(" ");
+  const asked = questions.map((q) => texts.filter((t) => isQuestionWord(q.id, q.cp!.options.map((o) => o.id), t.id))); // it may still be in view in later scenes
+  for (const l of asked) if (count(l) > LIMITS.max_question_words) fail("words", `${count(l)} words in the question on the board; at most ${LIMITS.max_question_words}: ${list(l)}`);
+  const rest = texts.filter((t) => !asked.some((l) => l.includes(t))); const words = count(rest); const questionWords = count(asked.flat());
+  if (words > LIMITS.max_words) fail("words", `${words} words on screen: ${list(rest)}`);
   if (texts.length && !pics.length) fail("no_picture", `text only: ${texts.map((t) => `"${t.words}"`).join(" ")}`);
   if (frame > LIMITS.thin_after_s * fps && !els.some((e) => e.bleed) && pics.filter((e) => e.opacity >= 0.3).length < 2 && !pics.some((e) => e.kind === "image" || e.kind === "block" || !["line", "arrow", "hinge"].includes(e.shape ?? "") && e.rect[2] * e.rect[3] > 60000))
     fail("thin", `only ${[...pics, ...texts].map((e) => e.id).join(", ") || "nothing"} on screen ${(frame / fps).toFixed(1)} s into the scene`);
@@ -156,13 +160,14 @@ function checkFrame(s: CompiledScene, frame: number, all: El[], png: PNG, isLast
       }
     }
   }
-  return { fails, summary: { frame, t_s: +(frame / 30).toFixed(2), words, texts: texts.map((t) => t.words), pictures: pics.length, min_contrast: Number.isFinite(minContrast) ? +minContrast.toFixed(2) : null, min_font_px: Number.isFinite(minFont) ? +minFont.toFixed(1) : null } };
+  return { fails, summary: { frame, t_s: +(frame / 30).toFixed(2), words, ...(questionWords ? { question_words: questionWords } : {}), texts: texts.map((t) => t.words), pictures: pics.length, min_contrast: Number.isFinite(minContrast) ? +minContrast.toFixed(2) : null, min_font_px: Number.isFinite(minFont) ? +minFont.toFixed(1) : null } };
 }
 
 async function gateMode(sess: Session, run: string, pack: string, mode: "video" | "web", debug?: string) {
   const { compiled, issues } = compileRun(run, pack, mode);
   if (!compiled) return { mode, pass: false, failures: issues.map((d) => ({ scene: "*", frame: null, check: /anchor_phrase|resume_phrase/.test(d) ? "anchor" : "spec", detail: d })) as Failure[], scenes: [] as unknown[] };
   const failures = staticChecks(run, pack, compiled); const scenes: unknown[] = [];
+  const questions = compiled.scenes.filter((s) => s.cp && (s.props as { continues?: string }).continues);
   const comp = await sess.comp("SceneLesson", { lesson: compiled });
   const jobs = compiled.scenes.flatMap((s) => sampleFrames(s, compiled.fps, compiled.pack.behaviour?.board === "scroll").map((lf, k, l) => ({ s, lf, k, last: k === l.length - 1 })));
   const shots = await pool(jobs, 6, async ({ s, lf, k, last }) => {
@@ -176,7 +181,7 @@ async function gateMode(sess: Session, run: string, pack: string, mode: "video" 
       const els = (JSON.parse(line.slice(7)).els as El[]);
       if (debug) { fs.mkdirSync(debug, { recursive: true }); fs.writeFileSync(path.join(debug, `${pack}_${mode}_${s.id}_${k}.png`), buffer); }
       const png = PNG.sync.read(buffer); const sig = els.filter((e) => e.kind === "text").map((e) => `${e.id}:${e.p}:${e.opacity}:${e.color}`).join("|");
-      return { s, lf, frame, png, sig, lags: els.filter((e) => e.scene === s.id && e.lag).map((e) => ({ id: e.id, start: e.lag![0], end: e.lag![1] })), ...checkFrame(s, lf, els, png, last, compiled.fps) };
+      return { s, lf, frame, png, sig, lags: els.filter((e) => e.scene === s.id && e.lag).map((e) => ({ id: e.id, start: e.lag![0], end: e.lag![1] })), ...checkFrame(s, lf, els, png, last, compiled.fps, questions) };
   });
   // stillness: how long the picture stays the same while someone is talking (the silent think-pause does not count)
   let stillFrom = 0; let longest = { s: 0, scene: "", at_s: 0 }; const reported = new Set<number>();

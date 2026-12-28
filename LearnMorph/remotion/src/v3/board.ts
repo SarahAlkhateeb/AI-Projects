@@ -43,6 +43,8 @@ export const questionBox = (props: CheckpointProps, options: number) => {
   return { x, y, w, mid, row: (i: number) => ({ x, y: mid(i) - 48, w, h: 96 }), hintY: mid(options) + 6 };
 };
 export const optionId = (scene: string, option: string) => `${scene}_opt_${option}`;
+/** Is this mark one of the words of the question that scene `scene` wrote on the board? */
+export const isQuestionWord = (scene: string, options: string[], mark: string) => mark === `${scene}_prompt` || mark === `${scene}_hint` || options.some((o) => mark === `${optionId(scene, o)}_text`);
 export const tickId = (scene: string) => `${scene}_tick`;
 const tickPath = (x: number, y: number) => `M ${x - 2} ${y + 2} L ${x + 22} ${y + 26} L ${x + 64} ${y - 28}`;
 

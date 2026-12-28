@@ -79,7 +79,7 @@ All optional; a spec that uses none of them compiles to exactly the same data as
 
 **The web lesson at a question on the board** stops at the same moment as at a slide. The handwritten options are the buttons (keys 1-3 and Skip work too), the tick appears on the right one and a cross on a wrong pick, and both stay on the board for the scenes that go on with it. The MP4 shows the "Think" clock under the options instead.
 
-**On a long board the gate** ignores what is out of sight and fails on a word cut by the edge, on pointing at something out of sight, and still on more than 12 words in view (a three-option question uses about 10, and "Think" counts).
+**On a long board the gate** ignores what is out of sight and fails on a word cut by the edge, on pointing at something out of sight, and on more than 12 words in view. A question written on the board is counted apart from those 12: its prompt, options and "Think" may be 16 words together. A question on its own slide keeps the limit of 12. Words over a picture fail (`overlap`) unless they name it in `on`; lines and shapes drawn over a picture do not, because drawing on a picture is allowed.
 
 `gate_report.json` -> `exports[].pace` (hand packs only, no limits): `marks_per_min`, `pen_down_share`, `mark_s_median`, `mark_s_p90`, `no_new_ink_s_longest`, `seconds_between_clears`, `ink_share_by_hand`, `ink_share_prepared`, `pointing_share`, the same per scene, and for every `point` how long the pen really was there (`asked_s`, `got_s`). Strokes less than 0.8 s apart are one mark. A board is cleared when under 40% of its ink stays in view, so a full-screen `scroll` counts as a clear.
 
