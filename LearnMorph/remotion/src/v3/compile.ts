@@ -8,7 +8,8 @@ import { CheckpointProps, DrawBoardProps, IllustrationProps, MorphObjectProps, S
 import type { Checkpoint, Mark, Role, Scene, SceneEvent, TemplateName } from "./schema";
 import { resolveStates, type Resolved } from "./morph";
 import { markStart, restPoint, type PointerMeta } from "./pointer";
-import { makeKit, markGeometry, type Drawing } from "./kit";
+import { makeKit, markGeometry, strokeTextWidth, type Drawing } from "./kit";
+import { boardQuestion, crossMark, inSight, ownMarks, shiftMark, type BoardMark } from "./board";
 
 export type Alignment = { characters: string[]; starts: number[]; ends: number[] };
 export type AudioMeta = { text: string; duration_s: number; src: string; alignment: Alignment; silences?: [number, number][] };
@@ -25,6 +26,8 @@ export type CompiledScene = Omit<Scene, "events"> & {
   pointer?: PointerMeta;
   /** Only for packs with `behaviour.pen`: the pen in use when the scene starts (what a checkpoint is written with). */
   pen?: Role;
+  /** px the board moves up in the pause before the next scene, which goes on with it. */
+  scrollOut?: number;
 };
 export type Mode = "web" | "video";
 export type Compiled = {
@@ -58,16 +61,18 @@ export function chainOf(scenes: Pick<Scene, "id" | "props" | "template">[], scen
   }
   return chain;
 }
-export function carriedMarks(chain: { props: any; events: { action: string; target: string }[] }[]): Mark[] {
-  let live: Mark[] = [];
+/** `into`: the scene they are carried into, whose own `scroll` moves them too. `answers`: what the learner picked, for questions on the board. */
+export function carriedMarks(chain: { id?: string; props: any; events: { action: string; target: string }[] }[], into?: { props: any }, answers: Record<string, string> = {}): BoardMark[] {
+  let live: BoardMark[] = [];
   for (const s of chain) {
-    live = [...live, ...((s.props.marks ?? []) as Mark[])];
+    const cross = s.props.at && crossMark(s as any, answers[s.id!]);
+    live = [...live.map((m) => shiftMark(m, -(s.props.scroll ?? 0))), ...ownMarks(s.props), ...(cross ? [cross] : [])];
     const erased = new Set(s.events.filter((e) => e.action === "erase").map((e) => e.target));
     live = live.filter((m) => !erased.has(m.id));
     const swings = (id: string) => s.events.filter((e) => e.action === "swing" && e.target === id).length;
     live = live.map((m) => (m.kind === "hinge" && swings(m.id) % 2 ? { ...m, start: m.start === "open" ? "shut" : "open" } : m));
   }
-  return live;
+  return live.map((m) => shiftMark(m, -(into?.props.scroll ?? 0)));
 }
 /** Final morph state of a chain of morph_object scenes (the last `morph` target), plus every state known so far. */
 export function carriedState(chain: { props: any; events: { action: string; target: string }[] }[]) {
@@ -120,24 +125,39 @@ export function validateSpec(rawSpec: unknown, rawPack: unknown, assets: Record<
     const pr = parseProps(sc);
     if (!pr.success) { issues.push(...issuesOf(pr.error, `${W}.props`)); return; }
     const props: any = pr.data; sc.props = props;
-    const isCp = sc.template === "checkpoint";
+    const isCp = sc.template === "checkpoint"; const longBoard = pack.behaviour?.board === "scroll"; const onBoard = isCp && !!props.continues;
+    /** A question on a slide of its own is not a board, and nothing can go on with it. */
+    const isBoard = (s: Scene) => s.template === "draw_board" || (s.template === "checkpoint" && !!(s.props as any).continues);
+    if (props.scroll && !props.continues) issues.push(`${W}: "scroll" moves the board of an earlier scene; it needs "continues"`);
+    if (props.prepared?.length && !(pack.behaviour?.hand && pack.build.mode === "drawn_live")) issues.push(`${W}: "prepared" is for packs with behaviour.hand; elsewhere no picture is drawn by hand`);
+    if (props.scroll && !longBoard) issues.push(`${W}: "scroll" needs a pack with behaviour.board "scroll"`);
+    if (isCp && !onBoard && !props.image) issues.push(`${W}: a question on its own slide needs an "image"`);
+    if (isCp && !onBoard) for (const k of ["at", "width"]) if (props[k] !== undefined) issues.push(`${W}: "${k}" is only for a question on the board ("continues")`);
+    if (onBoard) {
+      if (!longBoard || !pack.behaviour?.hand || pack.build.mode !== "drawn_live") issues.push(`${W}: a question on the board needs a pack with behaviour.hand and behaviour.board "scroll"`);
+      if (!pack.build.accumulates) issues.push(`${W}: a question on the board needs a pack with build.accumulates`);
+      if (!props.at) issues.push(`${W}: a question on the board needs "at"`);
+      for (const k of ["image", "reveal_image"]) if (props[k]) issues.push(`${W}: a question on the board has no "${k}"; the board is the picture`);
+      if (props.at && sc.checkpoint) { const q = boardQuestion(sc.id, props, sc.checkpoint, sc.events, strokeTextWidth); props.marks = [...props.marks, ...q.marks]; sc.events = [...sc.events, ...q.events]; } // from here on it is ordinary handwriting
+    }
     if (isCp !== !!sc.checkpoint) issues.push(`${W}: ${isCp ? "checkpoint template needs a checkpoint block" : "only the checkpoint template may carry a checkpoint block"}`);
     for (const k of imageKeys(props)) if (!assets[k]) issues.push(`${W}: image asset "${k}" not found`);
     // continues
-    let prior: Mark[] = []; let knownStates: Record<string, Resolved> = {};
+    let prior: BoardMark[] = []; let knownStates: Record<string, Resolved> = {};
     if (props.continues) {
       const prev = spec.scenes.slice(0, si).find((s) => s.id === props.continues);
       if (!prev) issues.push(`${W}: continues "${props.continues}" is not an earlier scene`);
-      else if (prev.template !== sc.template) issues.push(`${W}: continues a ${prev.template} scene but is ${sc.template}`);
-      else { const chain = chainOf(spec.scenes, sc) as any[]; prior = carriedMarks(chain); knownStates = carriedState(chain).known; }
+      else if (isCp || prev.template === "checkpoint" ? !isBoard(prev) || !isBoard(sc) : prev.template !== sc.template) issues.push(`${W}: continues a ${prev.template} scene but is ${sc.template}`);
+      else { const chain = chainOf(spec.scenes, sc) as any[]; prior = carriedMarks(chain, sc); knownStates = carriedState(chain).known; }
     }
-    const marks: Mark[] = props.marks ?? [];
+    const marks: Mark[] = props.marks ?? []; if (onBoard && marks.length > 40) issues.push(`${W}: ${marks.length} marks with the question's own; at most 40`);
     const ids = new Set<string>();
     for (const m of [...prior, ...marks]) { if (ids.has(m.id)) issues.push(`${W}: mark id "${m.id}" is used twice (including carried marks)`); ids.add(m.id); }
     let states: Record<string, Resolved> = {};
     if (sc.template === "morph_object") { const r = resolveStates(props.states, knownStates); states = r.states; issues.push(...r.issues.map((i) => `${W}: ${i}`)); }
     const reserved = [...marks.filter((m) => m.color === "watch" || ("fill" in m && m.fill === "watch")).map((m) => m.id), ...Object.values(states).flatMap((s) => [...Object.entries(s.parts), ...Object.entries(s.links)].filter(([, v]) => v.color === "watch").map(([k]) => k))];
     for (const id of new Set(reserved)) issues.push(`${W}: "${id}" uses the colour role "watch", which is reserved for emphasis events`);
+    for (const id of props.prepared ?? []) if (!marks.some((m) => m.id === id && m.kind === "picture")) issues.push(`${W}: prepared "${id}" is not a picture mark of this scene`);
     const partIds = new Set(Object.values(states).flatMap((s) => Object.keys(s.parts)));
     // events
     const allowed = TEMPLATE_ACTIONS[sc.template as TemplateName];
@@ -147,14 +167,18 @@ export function validateSpec(rawSpec: unknown, rawPack: unknown, assets: Record<
       else if (occ.length > 1) issues.push(`${W}: ${what} "${phrase}" occurs ${occ.length} times in the narration; use a longer phrase`);
       return occ.length === 1 ? occ[0] : -1;
     };
-    const drawAt = new Map<string, number>();
+    const drawAt = new Map<string, number>(); const goneAt = new Map<string, number>();
+    for (const e of sc.events) if (e.action === "erase") goneAt.set(e.target, sc.narration.indexOf(e.anchor_phrase));
     const resumeIdx = sc.checkpoint ? at(sc.checkpoint.resume_phrase, "resume_phrase") : -1;
     for (const e of sc.events) {
       const idx = at(e.anchor_phrase, "anchor_phrase");
+      if (e.action !== "point" && (e.for_s !== undefined || e.how)) issues.push(`${W}: "for_s" and "how" are only for point events (${e.action} ${e.target})`);
+      if (e.action === "point" && !pack.behaviour?.pointer) issues.push(`${W}: point needs a pack with behaviour.pointer`);
+      if (e.action === "point" && (goneAt.get(e.target) ?? Infinity) <= idx) issues.push(`${W}: point at "${e.target}" comes after it is erased`);
       if (!allowed.includes(e.action)) { issues.push(`${W}: action "${e.action}" is not supported by ${sc.template}`); continue; }
       if (e.action === "morph") { if (!states[e.target]) issues.push(`${W}: morph target "${e.target}" is not a state`); }
       else if (e.action === "show") {
-        if (!["image", "prompt", "options"].includes(e.target)) issues.push(`${W}: show target must be image, prompt or options`);
+        if (!["image", "prompt", "options"].includes(e.target) || (onBoard && e.target === "image")) issues.push(`${W}: show target must be image, prompt or options`);
         if (resumeIdx >= 0 && idx >= resumeIdx) issues.push(`${W}: "${e.target}" must be shown before the resume phrase`);
       } else if (e.action === "draw") {
         if (!marks.some((m) => m.id === e.target)) issues.push(`${W}: draw target "${e.target}" is not a mark of this scene`);
@@ -163,18 +187,20 @@ export function validateSpec(rawSpec: unknown, rawPack: unknown, assets: Record<
       } else {
         const okMark = ids.has(e.target); const okPart = e.action === "emphasize" && partIds.has(e.target);
         if (!okMark && !okPart) issues.push(`${W}: ${e.action} target "${e.target}" does not exist`);
+        const far = e.action !== "erase" && prior.find((m) => m.id === e.target && !inSight(m)); if (far) issues.push(`${W}: ${e.action} of "${e.target}": the board has scrolled it out of sight`);
         if (e.action === "swing" && !marks.some((m) => m.id === e.target && m.kind === "hinge") && !prior.some((m) => m.id === e.target && m.kind === "hinge")) issues.push(`${W}: swing target "${e.target}" is not a hinge`);
         if (okMark && marks.some((m) => m.id === e.target) && (drawAt.get(e.target) ?? Infinity) > idx) issues.push(`${W}: ${e.action} of "${e.target}" comes before it is drawn`);
       }
     }
     for (const m of marks) if (!drawAt.has(m.id)) issues.push(`${W}: mark "${m.id}" has no draw event (every visual needs an anchor phrase)`);
     if (sc.rest_at && !ids.has(sc.rest_at)) issues.push(`${W}: rest_at "${sc.rest_at}" is not a mark of this scene`);
+    else if (sc.rest_at && prior.some((m) => m.id === sc.rest_at && !inSight(m))) issues.push(`${W}: rest_at "${sc.rest_at}": the board has scrolled it out of sight`);
     else if (sc.rest_at && sc.events.some((e) => e.action === "erase" && e.target === sc.rest_at)) issues.push(`${W}: rest_at "${sc.rest_at}" is erased before the scene ends`);
     for (const m of marks) if (m.kind === "text") for (const o of m.on) if (!ids.has(o) && !partIds.has(o) && !(isCp && o === "cp_image")) issues.push(`${W}: text "${m.id}" is "on" unknown element "${o}"`);
     if (sc.checkpoint) {
       const cp = sc.checkpoint;
       if (!cp.options.some((o) => o.id === cp.correct)) issues.push(`${W}: correct "${cp.correct}" is not an option`);
-      for (const t of ["image", "prompt", "options"]) if (!sc.events.some((e) => e.action === "show" && e.target === t)) issues.push(`${W}: checkpoint never shows "${t}"`);
+      for (const t of onBoard ? ["prompt", "options"] : ["image", "prompt", "options"]) if (!sc.events.some((e) => e.action === "show" && e.target === t)) issues.push(`${W}: checkpoint never shows "${t}"`);
     }
   });
   return { spec, pack, issues };
@@ -259,7 +285,7 @@ export function compileLesson(a: { id: string; packName: string; spec: SceneSpec
     // whatever lands on the last words still gets time on screen before the cut
     const lastEvent = events.length ? events[events.length - 1].frame : 0;
     const duration = Math.max(head + audioFrames + hold + write + tail, lastEvent + Math.round(MIN_HOLD_S * fps));
-    if (ring && sc.template !== "checkpoint" && (sc.props as any).marks) { const own = (sc.props as any).marks as Mark[]; const add = ring({ from, duration, events }, carriedMarks(chainOf(spec.scenes, sc) as any), own); if (add.marks.length) { sc = { ...sc, props: { ...sc.props, marks: [...own, ...add.marks] } }; events.push(...add.events); events.sort((x, y) => x.frame - y.frame); } }
+    if (ring && sc.template !== "checkpoint" && (sc.props as any).marks) { const own = (sc.props as any).marks as Mark[]; const add = ring({ from, duration, events }, carriedMarks(chainOf(spec.scenes, sc) as any, sc), own); if (add.marks.length) { sc = { ...sc, props: { ...sc.props, marks: [...own, ...add.marks] } }; events.push(...add.events); events.sort((x, y) => x.frame - y.frame); } }
     const penNow = rotate?.colors[penIdx % rotate.colors.length];
     if (rotate && (sc.props as any).marks) {
       // one pen for everything drawn until its turn is over; it changes at the next element, never in the middle of one
@@ -270,11 +296,12 @@ export function compileLesson(a: { id: string; packName: string; spec: SceneSpec
     const next = spec.scenes[si + 1]; const nextContinues = !!next && (next.props as any).continues === sc.id;
     const out: CompiledScene = { ...sc, from, duration, fadeIn: !(sc.props as any).continues || spec.scenes[si - 1]?.id !== (sc.props as any).continues, fadeOut: !nextContinues, audio: { src: au.src, segments }, events, captions: captions.map((c) => ({ ...c, to: Math.min(c.to, duration) })), cp };
     if (penNow) out.pen = penNow;
+    if (nextContinues && (next.props as any).scroll) out.scrollOut = (next.props as any).scroll;
     if (pack.behaviour?.pointer) {
       const words = [...sc.narration.matchAll(/\S+/g)].map((m) => ({ frame: capFrame(m.index), text: m[0] }));
-      const known = [...(chainOf(spec.scenes, sc) as any[]).flatMap((s) => s.props.marks ?? []), ...((sc.props as any).marks ?? [])] as Mark[];
+      const known: Mark[] = [...carriedMarks(chainOf(spec.scenes, sc) as any, sc), ...((sc.props as any).marks ?? [])];
       const first = events.map((e) => known.find((m) => m.id === e.target)).find(Boolean);
-      const enter: [number, number] = sc.template === "checkpoint" ? [(sc.props as any).image_side === "right" ? 110 : 930, 268] : first ? markStart(first) : [960, 620];
+      const enter: [number, number] = sc.template === "checkpoint" && !(sc.props as any).continues ? [(sc.props as any).image_side === "right" ? 110 : 930, 268] : first ? markStart(first) : [960, 620];
       const rest = known.find((m) => m.id === sc.rest_at);
       out.pointer = { enter, exit: rest ? restPoint(rest) : enter, ...(rest ? { settle: true } : {}), words };
     }

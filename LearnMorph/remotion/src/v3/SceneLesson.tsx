@@ -26,10 +26,10 @@ const Fade: React.FC<{ scene: CompiledScene; tail: number; first: boolean; child
   return <AbsoluteFill data-lm-scene={scene.id} style={{ opacity: o }}>{children}</AbsoluteFill>;
 };
 
-/** Packs with `board: "scroll"`: the page moves instead of fading, in the pause before the cut (from SCROLL_AT to SCROLL_END frames before it), so the pen starts on a page at rest. `out`/`into`: 1 = on to new space, -1 = back up to an earlier board. */
+/** Packs with `board: "scroll"`: on one long board (`scrollOut`) it moves up by what the next scene asks for. Otherwise the page moves instead of fading, in the pause before the cut (from SCROLL_AT to SCROLL_END frames before it), so the pen starts on a page at rest. `out`/`into`: 1 = on to new space, -1 = back up to an earlier board. */
 const Page: React.FC<{ scene: CompiledScene; out: number; into: number; at: number; preroll?: boolean; children: React.ReactNode }> = ({ scene, out, into, at, preroll, children }) => {
   const f = useCurrentFrame() - at; const d = scene.duration; const moved = (t: number) => 1080 * smooth((t + SCROLL_AT) / (SCROLL_AT - SCROLL_END));
-  const dy = out && f > d - SCROLL_AT ? -out * moved(f - d) : into && f < 0 ? into * (1080 - moved(f)) : 0;
+  const dy = scene.scrollOut && f > d - SCROLL_AT ? (-scene.scrollOut / 1080) * moved(f - d) : out && f > d - SCROLL_AT ? -out * moved(f - d) : into && f < 0 ? into * (1080 - moved(f)) : 0;
   return <SceneInfoCtx.Provider value={{ from: scene.from, pointer: scene.pointer, secretUntil: scene.cp?.resumeFrame, dy, penHidden: !!preroll || f >= d }}>
     <AbsoluteFill data-lm-scene={scene.id} style={{ transform: dy ? `translateY(${dy}px)` : undefined }}>{preroll ? <Freeze frame={0}>{children}</Freeze> : children}</AbsoluteFill>
   </SceneInfoCtx.Provider>;
@@ -52,7 +52,7 @@ const GateProbe: React.FC = () => {
           pts = []; el.querySelectorAll("path").forEach((p) => { const L = p.getTotalLength(); const m = p.getScreenCTM(); if (!m) return;
             for (let l = 0; l <= L; l += 10) { const q = p.getPointAtLength(l).matrixTransform(m); pts!.push(X(q.x), Y(q.y)); } });
         }
-        return { kind: ds.lm, id: ds.lmId, scene: el.closest<HTMLElement>("[data-lm-scene]")?.dataset.lmScene, shape: ds.lmShape, words: ds.lmWords, color: ds.lmColor, size: ds.lmSize ? Number(ds.lmSize) * scale : undefined, p: Number(ds.lmP ?? 1), anim: ds.lmAnim === "1",
+        return { kind: ds.lm, id: ds.lmId, scene: el.closest<HTMLElement>("[data-lm-scene]")?.dataset.lmScene, shape: ds.lmShape, words: ds.lmWords, color: ds.lmColor, size: ds.lmSize ? Number(ds.lmSize) * scale : undefined, p: Number(ds.lmP ?? 1), anim: ds.lmAnim === "1", moved: ds.lmMoved ? true : undefined,
           on: ds.lmOn ? ds.lmOn.split(",") : [], dim: Number(ds.lmDim ?? 1), bleed: ds.lmBleed === "1", lag: ds.lmLag?.split(",").map(Number), cut: ds.lm === "image" && ds.lmBleed !== "1" ? cutOff(el, k) : undefined, rect: [X(r.left), Y(r.top), Math.round(r.width * k), Math.round(r.height * k)], opacity: Math.round(opacity * 100) / 100, pts };
       });
       console.log("LMGATE " + JSON.stringify({ frame, els })); continueRender(handle);

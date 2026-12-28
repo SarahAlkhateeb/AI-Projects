@@ -13,6 +13,7 @@ import strokeFont from "./strokeFont.json";
 import type { Mark, Role, StylePack } from "./schema";
 import { FONT_CLEAN } from "./fonts";
 import { pointerTrack, type PointerMeta } from "./pointer";
+import type { BoardMark } from "./board";
 
 // ---------- kit (style pack -> rendering decisions)
 export type Kit = { pack: StylePack; hex: (r: Role) => string; bg: string; drawn: boolean; fontFamily: string; hideText: boolean; fps: number; assetUrl: (key: string) => string; /** The reserved emphasis colour, if the pack has one. */ watch?: string; /** Frames one element takes to appear, if the pack says so. */ buildFrames?: number; /** Pen speed and thickness, for packs that draw everything by hand. */ hand?: { px_per_s: number; stroke_px: number }; /** The lines of a picture, for packs that draw them. `a&b`: lines both pictures share; `a-b`: lines only the first has. */ drawing: (key: string) => Drawing | undefined };
@@ -111,7 +112,7 @@ function pictureStrokes(m: Extract<Mark, { kind: "picture" }>, kit: Kit, color: 
 }
 function geometry(m: Mark, kit: Kit, colorOverride?: string): Geo {
   const color = colorOverride ?? kit.hex(m.color); let strokes: Stroke[] = []; let fill: Geo["fill"];
-  if (m.kind === "picture" && kit.hand) strokes = pictureStrokes(m, kit, color);
+  if (m.kind === "picture" && kit.hand && !(m as BoardMark).prepared) strokes = pictureStrokes(m, kit, color);
   if (m.kind === "picture") return { strokes, total: 1100 }; // wiped in, about as long as a short label takes to write
   if (m.kind === "hinge") { const a = ((m.start === "open" ? m.open : m.shut) * Math.PI) / 180; return markGeometry({ id: m.id, kind: "line", color: m.color, width: m.width, from: m.at, to: [m.at[0] + Math.cos(a) * m.length, m.at[1] + Math.sin(a) * m.length] }, kit, colorOverride); }
   if (m.kind === "text") {
@@ -139,7 +140,7 @@ function geometry(m: Mark, kit: Kit, colorOverride?: string): Geo {
 
 // ---------- timeline: when each mark starts and how long its build takes
 /** `until`: the build must be finished by this frame (used before a checkpoint pause). */
-export type TimedEvent = { action: string; target: string; frame: number; until?: number };
+export type TimedEvent = { action: string; target: string; frame: number; until?: number; for_s?: number; how?: "trace" | "hold" };
 export type MarkTL = { start: number; dur: number; erase?: number; emph: number[]; swings?: number[]; /** Hand packs: frames it starts after its own anchor, and finishes after the next one. */ lag?: [number, number] };
 const PEN_PX_PER_S = 1500; const WRITE_PX_PER_S = 1150; const CLEAN_FRAMES = 12; const DONE = -1e6;
 /** The pen is down at least this long before a scene ends, so the finished drawing is seen at rest. */
@@ -165,6 +166,8 @@ function handTimeline(groups: { frame: number; items: { id: string; until: numbe
   });
 }
 
+/** Marks that cost the pen no time: what the template names, and pictures made beforehand. */
+export const quickOf = (marks: BoardMark[], quick: string[] = []) => new Set([...quick, ...marks.filter((m) => m.prepared).map((m) => m.id)]);
 export function buildTimeline(marks: Mark[], carried: Mark[], events: TimedEvent[], duration: number, kit: Kit, geos: Record<string, Geo>, quick: Set<string> = new Set()): Record<string, MarkTL> {
   const tl: Record<string, MarkTL> = {}; for (const m of carried) tl[m.id] = { start: DONE, dur: 1, emph: [] };
   const draws = events.filter((e) => e.action === "draw" && marks.some((m) => m.id === e.target));
@@ -211,7 +214,7 @@ export const MarkLayer: React.FC<{ marks: Mark[]; carried?: Mark[]; events: Time
   const all = useMemo(() => [...carried, ...marks], [carried, marks]);
   const colorKey = all.map((m) => override?.(m.id)?.color ?? "").join("|");
   const geos = useMemo(() => Object.fromEntries(all.map((m) => [m.id, markGeometry(m, kit, override?.(m.id)?.color)])), [all, kit, colorKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const quickSet = useMemo(() => new Set(quick ?? []), [(quick ?? []).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const quickSet = useMemo(() => quickOf(all, quick), [all, (quick ?? []).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   const tl = useMemo(() => buildTimeline(marks, carried, events, duration, kit, geos, quickSet), [marks, carried, events, duration, kit, geos, quickSet]);
   const layerOpacity = fadeEnd ? interpolate(f, [duration - 9, duration - 1], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
   const info = useContext(SceneInfoCtx); const resting = kit.pack.behaviour?.pointer && info.pointer && !info.penHidden ? info.pointer : null;
@@ -225,7 +228,7 @@ export const MarkLayer: React.FC<{ marks: Mark[]; carried?: Mark[]; events: Time
     if (m.kind !== "picture" || geos[m.id].strokes.length) return null; const t = tl[m.id]; if (!t || f < t.start) return null;
     const raw = clamp01((f - t.start + 1) / t.dur); const erased = t.erase !== undefined ? clamp01((f - t.erase) / ERASE_FRAMES) : 0; if (erased >= 1) return null;
     const p = grow(raw); const op = (1 - erased) * (kit.drawn ? 1 : p) * endOp(m);
-    return <div key={m.id} data-lm="image" data-lm-id={m.id} data-lm-p={r1(raw * (1 - erased))} data-lm-anim={raw < 1 || erased > 0 ? 1 : 0} style={{ position: "absolute", left: m.x, top: m.y, width: m.w, height: m.h, opacity: op,
+    return <div key={m.id} data-lm="image" data-lm-id={m.id} data-lm-p={r1(raw * (1 - erased))} data-lm-anim={raw < 1 || erased > 0 ? 1 : 0} data-lm-moved={(m as BoardMark).moved ? 1 : undefined} style={{ position: "absolute", left: m.x, top: m.y, width: m.w, height: m.h, opacity: op,
       ...(kit.drawn ? { clipPath: `inset(0 ${(1 - raw) * 100}% 0 0)` } : { transform: `scale(${0.96 + 0.04 * p})` }) }}><Img src={kit.assetUrl(m.image)} style={{ width: "100%", height: "100%", objectFit: "contain" }} /></div>;
   });
   const nodes = all.map((m) => {
@@ -234,6 +237,7 @@ export const MarkLayer: React.FC<{ marks: Mark[]; carried?: Mark[]; events: Time
     const erased = t.erase !== undefined ? clamp01((f - t.erase) / ERASE_FRAMES) : 0; if (erased >= 1) return null;
     const opacity = (1 - erased) * (ov?.opacity ?? 1) * endOp(m); const bump = resting ? 0 : emphAt(t.emph, f); /* a pack with a pointer points instead */ const lit = kit.watch ? watchAt(t.emph, f) : 0; const sw = m.kind === "hinge" ? swingAt(m, t.swings ?? [], f) : null; const color = toWatch(kit, ov?.color ?? kit.hex(m.color), lit);
     const attrs: Record<string, string | number> = { "data-lm-id": m.id, "data-lm-p": r1(raw * (1 - erased)), "data-lm-anim": raw < 1 || erased > 0 || bump > 0 || (lit > 0 && lit < 1) || sw?.moving ? 1 : 0, "data-lm-color": color, "data-lm-dim": ov?.opacity ?? 1, "data-lm-shape": m.kind };
+    if ((m as BoardMark).moved) attrs["data-lm-moved"] = 1;
     if (t.lag) attrs["data-lm-lag"] = t.lag.join(",");
     if (m.kind === "text") Object.assign(attrs, { "data-lm": "text", "data-lm-words": m.text, "data-lm-size": kit.drawn ? r1(strokeEffectivePx(m.size)) : m.size, "data-lm-on": m.on.join(",") });
     else if (m.kind === "picture") attrs["data-lm"] = "image";

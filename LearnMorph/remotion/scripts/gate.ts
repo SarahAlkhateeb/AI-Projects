@@ -21,6 +21,8 @@
  *   sync         a visual event more than 0.3 s from its spoken anchor
  *   lag          packs with behaviour.hand: the pen finishes something more than 2.2 s after the next thing is called for
  *   length       MP4 outside the target length (--length 120-180 by default; the short cut used 60-90)
+ * Packs with behaviour.hand also get `pace` (drawing pace, from the compiled timeline; see src/v3/pace.ts). It is a measurement: nothing fails on it.
+ * On a long board, what has scrolled out of sight is not checked; a word must be wholly in or wholly out of the picture.
  * Exit code 1 if anything fails. Report: runs/<run>/<pack>/gate_report.json
  */
 import fs from "node:fs";
@@ -28,6 +30,7 @@ import path from "node:path";
 import { PNG } from "pngjs";
 import { HEAD_S, imageKeys, wordsOf, type Compiled, type CompiledScene } from "../src/v3/compile";
 import { SCROLL_AT } from "../src/v3/kit";
+import { drawingPace } from "../src/v3/pace";
 import { args, assetsDir, compileRun, loadSpec, runDir, writeJson } from "./lib";
 import { openSession, type Session } from "./remotion";
 
@@ -39,7 +42,7 @@ export const LIMITS = {
 };
 const W = 1920, H = 1080, SCALE = 0.5;
 
-type El = { scene?: string; kind: "text" | "stroke" | "block" | "image" | "pen"; id: string; shape?: string; words?: string; color?: string; size?: number; p: number; anim: boolean; on: string[]; dim: number; bleed: boolean; /** hand packs: frames it starts after its anchor, frames it ends after the next anchor */ lag?: [number, number]; /** pictures: px of the drawing beyond its box, percent of it lost */ cut?: { px: number; share: number }; rect: [number, number, number, number]; opacity: number; pts?: number[] };
+type El = { scene?: string; kind: "text" | "stroke" | "block" | "image" | "pen"; id: string; shape?: string; words?: string; color?: string; size?: number; p: number; anim: boolean; on: string[]; dim: number; bleed: boolean; /** The board has scrolled since it was drawn. */ moved?: boolean; /** hand packs: frames it starts after its anchor, frames it ends after the next anchor */ lag?: [number, number]; /** pictures: px of the drawing beyond its box, percent of it lost */ cut?: { px: number; share: number }; rect: [number, number, number, number]; opacity: number; pts?: number[] };
 type Failure = { scene: string; frame: number | null; check: string; detail: string };
 type Rect = [number, number, number, number];
 
@@ -54,7 +57,7 @@ const R = (r: Rect) => `[${r.join(",")}]`;
 
 /** Local frames: two per second, plus the finished scene and, at a checkpoint, the frame it stops on. */
 export function sampleFrames(s: CompiledScene, fps: number, scrolls = false): number[] {
-  const step = Math.floor(fps / LIMITS.samples_per_s); const end = s.duration - (scrolls && s.fadeOut ? SCROLL_AT + 1 : 10); /* a page that scrolls away is finished when it starts to move */ const out = new Set<number>([end]);
+  const step = Math.floor(fps / LIMITS.samples_per_s); const end = s.duration - (scrolls && (s.fadeOut || s.scrollOut) ? SCROLL_AT + 1 : 10); /* a page that scrolls away is finished when it starts to move */ const out = new Set<number>([end]);
   for (let f = Math.round(step / 2); f < end; f += step) out.add(f);
   if (s.cp) out.add(s.cp.pauseFrame - 1);
   return [...out].sort((a, b) => a - b);
@@ -93,7 +96,8 @@ function checkFrame(s: CompiledScene, frame: number, all: El[], png: PNG, isLast
   const penBox = all.find((e) => e.scene === s.id && e.kind === "pen")?.rect; // the resting pen is not content, and its own pixels are not a word's background
   const els = all.filter((e) => e.scene === s.id && e.kind !== "pen"); // the previous scene is still dissolving during the first half second
   const fails: Failure[] = []; const fail = (check: string, detail: string) => fails.push({ scene: s.id, frame, check, detail });
-  const shown = els.filter((e) => e.opacity >= 0.05 && e.p > 0.02 && e.rect[2] > 0 && e.rect[3] > 0);
+  const away = (e: El) => !!e.moved && (e.rect[1] >= H || e.rect[1] + e.rect[3] <= 0);
+  const shown = els.filter((e) => !away(e) && e.opacity >= 0.05 && e.p > 0.02 && e.rect[2] > 0 && e.rect[3] > 0);
   const solid = shown.filter((e) => e.opacity >= 0.5);
   const texts = shown.filter((e) => e.kind === "text"); const pics = shown.filter((e) => e.kind !== "text");
   const M = LIMITS.safe_margin_px; let minContrast = Infinity; let minFont = Infinity;
@@ -103,14 +107,15 @@ function checkFrame(s: CompiledScene, frame: number, all: El[], png: PNG, isLast
   if (texts.length && !pics.length) fail("no_picture", `text only: ${texts.map((t) => `"${t.words}"`).join(" ")}`);
   if (frame > LIMITS.thin_after_s * fps && !els.some((e) => e.bleed) && pics.filter((e) => e.opacity >= 0.3).length < 2 && !pics.some((e) => e.kind === "image" || e.kind === "block" || !["line", "arrow", "hinge"].includes(e.shape ?? "") && e.rect[2] * e.rect[3] > 60000))
     fail("thin", `only ${[...pics, ...texts].map((e) => e.id).join(", ") || "nothing"} on screen ${(frame / fps).toFixed(1)} s into the scene`);
-  for (const e of pics) if (!e.bleed && !inside(e.rect, [0, 0, W, H])) fail("off_canvas", `${e.kind} ${e.id} ${R(e.rect)} leaves the canvas`);
+  for (const e of pics) if (!e.bleed && !e.moved && !inside(e.rect, [0, 0, W, H])) fail("off_canvas", `${e.kind} ${e.id} ${R(e.rect)} leaves the canvas`);
   for (const e of pics) if (e.cut && e.cut.px > LIMITS.max_cut_px) fail("cut", `${e.id} is cut off by its box: the drawing reaches ${e.cut.px} px past the edge (${e.cut.share}% of it is lost)`);
   if (s.cp && frame === s.cp.pauseFrame - 1) for (const e of shown) if (e.anim && e.p < 0.999) fail("unfinished", `${e.kind} ${e.id} is still being drawn (${Math.round(e.p * 100)}%) when the question pauses`); // the web lesson freezes here
   if (isLast) for (const e of shown) if (e.anim && e.p < 0.999) fail("unfinished", `${e.kind} ${e.id} is still being drawn (${Math.round(e.p * 100)}%) when the scene ends`);
 
   for (const t of texts) {
     const name = `"${t.words}" (${t.id})`;
-    if (!inside(t.rect, [M, M, W - 2 * M, H - 2 * M], 0)) fail("off_canvas", `${name} ${R(t.rect)} is outside the ${M} px safe area`);
+    if (t.moved ? !inside(t.rect, [0, 0, W, H], 0) : false) fail("off_canvas", `${name} ${R(t.rect)} is cut by the edge of the board; scroll it wholly in or wholly out`);
+    if (!t.moved && !inside(t.rect, [M, M, W - 2 * M, H - 2 * M], 0)) fail("off_canvas", `${name} ${R(t.rect)} is outside the ${M} px safe area`);
     const size = t.size ?? 0; minFont = Math.min(minFont, size);
     if (size < LIMITS.min_font_px - 0.01) fail("font", `${name} is ${size.toFixed(1)} px; minimum ${LIMITS.min_font_px}`);
     // a label declared "on" a closed shape must fit inside it
@@ -164,7 +169,8 @@ async function gateMode(sess: Session, run: string, pack: string, mode: "video" 
       const frame = s.from + lf;
       // web export: before the pause nobody has answered; afterwards gate the busiest state (a wrong answer shows tick and cross)
       const wrong = s.cp?.options.find((o) => o.id !== s.cp!.correct)?.id;
-      const interactive = mode === "web" ? { answers: s.cp && lf > s.cp.pauseFrame ? { [s.id]: wrong } : {} } : undefined;
+      const before = Object.fromEntries(compiled.scenes.filter((q) => q.cp && q.from < s.from).map((q) => [q.id, q.cp!.options.find((o) => o.id !== q.cp!.correct)?.id])); // a verdict on the board stays there
+      const interactive = mode === "web" ? { answers: { ...before, ...(s.cp && lf > s.cp.pauseFrame ? { [s.id]: wrong } : {}) } } : undefined;
       const { buffer, logs } = await sess.still(comp, { lesson: compiled, gate: { probe: true, hideText: true }, interactive }, frame, undefined, "png", SCALE);
       const line = logs.find((l) => l.startsWith("LMGATE ")); if (!line || !buffer) throw new Error(`${s.id} frame ${frame}: no probe output`);
       const els = (JSON.parse(line.slice(7)).els as El[]);
@@ -194,7 +200,7 @@ async function gateMode(sess: Session, run: string, pack: string, mode: "video" 
     if (l.finish.s > LIMITS.max_hand_lag_s) failures.push({ scene: s.id, frame: null, check: "lag", detail: `${l.finish.id} is finished ${l.finish.s} s after the next anchor; allowed ${LIMITS.max_hand_lag_s} s` });
   }
   for (const s of compiled.scenes) scenes.push({ id: s.id, template: s.template, frames: s.duration, ...(compiled.pack.behaviour?.hand ? { hand_lag: handLag(s.id) ?? null } : {}), samples: shots.filter((q) => q.s.id === s.id).map((q) => q.summary) });
-  return { mode, pass: failures.length === 0, frames_checked: shots.length, longest_still: longest, ...(compiled.pack.behaviour?.hand ? { max_hand_lag: lag } : {}), seconds: +(compiled.durationInFrames / compiled.fps).toFixed(1), stats: compiled.stats, checkpoints: compiled.scenes.filter((s) => s.cp).length, images_used: [...new Set(compiled.scenes.flatMap((s) => imageKeys(s.props)))], failures, scenes };
+  return { mode, pass: failures.length === 0, frames_checked: shots.length, longest_still: longest, ...(compiled.pack.behaviour?.hand ? { max_hand_lag: lag, pace: drawingPace(compiled) } : {}), seconds: +(compiled.durationInFrames / compiled.fps).toFixed(1), stats: compiled.stats, checkpoints: compiled.scenes.filter((s) => s.cp).length, images_used: [...new Set(compiled.scenes.flatMap((s) => imageKeys(s.props)))], failures, scenes };
 }
 
 async function main() {

@@ -60,6 +60,31 @@ For a pack with `hand` the gate records `hand_lag` per scene (seconds): `finish`
 
 A scene may carry `rest_at` (the id of one of its marks): in a pack with `pointer` the pen ends the scene there, from about a second before the cut. Without it the pen ends where the next scene starts drawing. Other packs ignore it.
 
+### Drawing pace, pointing, one long board, prepared pictures
+
+All optional; a spec that uses none of them compiles to exactly the same data as before. They are for packs with `behaviour.hand` (pointing needs only `behaviour.pointer`; scrolling needs `board: "scroll"`).
+
+```jsonc
+// point: the pen goes to something already on the board and stays there; no new ink. for_s 0.5-20 (2 if left out), how "trace" (default) or "hold". A stroke that is due ends it early.
+{ "anchor_phrase": "for the same person", "action": "point", "target": "t_1846", "for_s": 2.5, "how": "hold" }
+// prepared: picture marks of this scene that appear with a 0.27 s wipe, in the picture's own colours, and cost the pen no time
+"props": { "prepared": ["person"], "marks": [{ "id": "person", "kind": "picture", "image": "old_person", "x": 1420, "y": 250, "w": 230, "h": 690, "color": "ink" }] }
+// one long board: go on with an earlier scene and move it up 540 px first (negative = back down). Marks are placed on the screen as it is AFTER the move; ids keep working.
+"props": { "continues": "scene_07", "scroll": 540, "marks": [] }
+// a question on that board: template "checkpoint", no image. `at` is its top left corner; it is `width` wide (880) and about 210 + 104 x options high. No "show image" event.
+"props": { "continues": "scene_08", "scroll": 540, "prompt": "In 1846?", "at": [110, 540] }
+// and the next draw_board may go on with the question's scene
+"props": { "continues": "scene_09_stop", "scroll": -540, "marks": [] }
+```
+
+**The web lesson at a question on the board** stops at the same moment as at a slide. The handwritten options are the buttons (keys 1-3 and Skip work too), the tick appears on the right one and a cross on a wrong pick, and both stay on the board for the scenes that go on with it. The MP4 shows the "Think" clock under the options instead.
+
+**On a long board the gate** ignores what is out of sight and fails on a word cut by the edge, on pointing at something out of sight, and still on more than 12 words in view (a three-option question uses about 10, and "Think" counts).
+
+`gate_report.json` -> `exports[].pace` (hand packs only, no limits): `marks_per_min`, `pen_down_share`, `mark_s_median`, `mark_s_p90`, `no_new_ink_s_longest`, `seconds_between_clears`, `ink_share_by_hand`, `ink_share_prepared`, `pointing_share`, the same per scene, and for every `point` how long the pen really was there (`asked_s`, `got_s`). Strokes less than 0.8 s apart are one mark. A board is cleared when under 40% of its ink stays in view, so a full-screen `scroll` counts as a clear.
+
+Compare `pace.like_measure_look` with a teacher's numbers: it uses the names and rules of `measure_look.py`. Against four rendered videos it was within: time building +-0.04, median build +-0.6 s, seconds between clears +-0.3 s, longest quiet (p95) +-2 s; elements per minute came out 0.6 to 1.4 too high.
+
 The gate fails (`cut`) when a picture's drawing is cut off by its own box, by more than 1 px. Photos and filled panels may be cropped. It cannot see a drawing that already runs off the edge inside its own SVG file.
 
 For a pack with `pointer` the gate also fails if the picture is completely still for more than 2 s, think pauses included.

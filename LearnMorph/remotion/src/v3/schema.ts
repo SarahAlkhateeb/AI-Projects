@@ -64,7 +64,13 @@ export type Mark = z.infer<typeof Mark>;
 const Marks = z.array(Mark).max(40).default([]);
 
 // ---------- template props
-export const DrawBoardProps = z.strictObject({ continues: Id.optional(), marks: Marks });
+export const DrawBoardProps = z.strictObject({ continues: Id.optional(),
+  /** Only with `continues`, in packs with `behaviour.board: "scroll"`: the board moves up by this many px before the scene starts (negative = back down to an earlier part).
+   *  What was on it moves along; this scene's marks are placed on the screen as it is after the move. */
+  scroll: z.number().int().min(-4320).max(4320).optional(),
+  /** Ids of `picture` marks of this scene that were made beforehand: they appear at once with a short wipe, in their own colours, and cost the pen no time. */
+  prepared: z.array(Id).max(8).optional(),
+  marks: Marks });
 export type DrawBoardProps = z.infer<typeof DrawBoardProps>;
 
 const Cam = z.strictObject({ cx: z.number(), cy: z.number(), zoom: z.number().min(1).max(1.8) });
@@ -98,7 +104,13 @@ export const MorphState = z.strictObject({
 export const MorphObjectProps = z.strictObject({ continues: Id.optional(), states: z.array(MorphState).max(16).default([]), marks: Marks });
 export type MorphObjectProps = z.infer<typeof MorphObjectProps>;
 
-export const CheckpointProps = z.strictObject({ prompt: z.string().min(1).max(48), image: z.string().min(1), image_side: z.enum(["left", "right"]).default("left"),
+export const CheckpointProps = z.strictObject({ prompt: z.string().min(1).max(48), /** Required, unless the question is written on the board (`continues`). */ image: z.string().min(1).optional(),
+  /** Packs with `behaviour.hand` and `board: "scroll"`: write the question on this scene's board instead of on a slide of its own. The board stays, and a later draw_board can continue this scene. */
+  continues: Id.optional(),
+  /** As in draw_board. */ scroll: z.number().int().min(-4320).max(4320).optional(),
+  /** With `continues`: top left corner of the question, which is `width` wide and about 210 + 104 x options high. */
+  at: Pt.optional(), width: z.number().min(500).max(1600).optional(),
+  image_side: z.enum(["left", "right"]).default("left"),
   /** Shown in place of `image` once the answer is out, so the picture never gives it away. */
   reveal_image: z.string().min(1).optional(),
   marks: Marks });
@@ -108,14 +120,18 @@ export const TEMPLATE_PROPS = { draw_board: DrawBoardProps, morph_object: MorphO
 export type TemplateName = keyof typeof TEMPLATE_PROPS;
 /** Which event actions each template understands. */
 export const TEMPLATE_ACTIONS: Record<TemplateName, readonly string[]> = {
-  draw_board: ["draw", "erase", "emphasize", "swing"],
+  draw_board: ["draw", "erase", "emphasize", "swing", "point"],
   illustration: ["draw", "erase", "emphasize", "swing"],
   morph_object: ["morph", "draw", "erase", "emphasize", "swing"],
-  checkpoint: ["show", "draw", "erase"],
+  checkpoint: ["show", "draw", "erase", "point"],
 };
 
 // ---------- scene spec (runs/<id>/scenes/<teacher>.json)
-export const SceneEvent = z.strictObject({ anchor_phrase: z.string().min(2), action: z.string(), target: Id });
+export const SceneEvent = z.strictObject({ anchor_phrase: z.string().min(2), action: z.string(), target: Id,
+  /** Only for `point` (packs with `behaviour.pointer`): the pen goes to a mark that is already there and stays on it this long (2 s if left out), with no new ink. A stroke that is due ends it early. */
+  for_s: z.number().min(0.5).max(20).optional(),
+  /** Only for `point`: run along the mark (default), or stay on one spot. */
+  how: z.enum(["trace", "hold"]).optional() });
 export type SceneEvent = z.infer<typeof SceneEvent>;
 export const Checkpoint = z.strictObject({
   kind: z.enum(["predict", "quiz"]),
