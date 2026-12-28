@@ -10,7 +10,7 @@ import type { Geo, MarkTL, TimedEvent } from "./kit";
 export type PointerMeta = { /** Pen position on the first and last frame, so it never jumps between scenes. */ enter: [number, number]; exit: [number, number]; words: { frame: number; text: string }[] };
 type Pt = [number, number];
 
-const LOOK_AHEAD = 14, ARRIVE_EARLY = 8, CYCLE = 150, /** longest rest in frames: the gate allows 2 s */ MAX_REST = 45, /** frames the follower needs to catch up: a rest has to be this much longer to be seen as one */ LAG = 20, TEXT_PX_S = 260, SHAPE_PX_S = 420, GAIN = 0.24, MAX_STEP = 75;
+const LOOK_AHEAD = 14, ARRIVE_EARLY = 8, CYCLE = 150, /** longest rest in frames: the gate allows 2 s */ MAX_REST = 45, /** frames a rest needs before it is seen as one */ LAG = 12, /** closer than this to where it is going, the pen has arrived */ NEAR = 60, TEXT_PX_S = 260, SHAPE_PX_S = 420, GAIN = 0.24, MAX_STEP = 75;
 const STOP = new Set("the and for you your its this that then there with from into what why how one two has have some both each".split(" "));
 export const stem = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").replace(/(?<=\w{3})s$/, "");
 
@@ -53,7 +53,7 @@ export function pointerTrack(a: { from: number; duration: number; fps: number; s
   targets.sort((x, y) => x.frame - y.frame);
   const visible = (id: string, f: number) => { const t = tl[id]; return !!t && f >= t.start + t.dur && (t.erase === undefined || f < t.erase || (a.secretUntil !== undefined && f <= a.secretUntil && t.erase > a.secretUntil - 12)); }; // stay by the "Think" hint as it goes, instead of crossing the options
   const traces: Record<string, Pt[]> = {}; const rest = a.share >= 1 ? 0 : Math.min(MAX_REST, Math.round(CYCLE * (1 - a.share)) + LAG);
-  const cycle = rest < MAX_REST ? CYCLE : Math.round(MAX_REST / (1 - a.share)); const move = cycle - rest; const out: Pt[] = [];
+  const cycle = rest < MAX_REST ? CYCLE : Math.round((MAX_REST - LAG) / (1 - a.share)); const move = cycle - rest; const out: Pt[] = [];
   let p: Pt = [...meta.enter]; let run = 0; let cur = "";
   for (let f = 0; f < duration; f++) {
     const now = spans.find((s) => f >= s.start && f < s.end);
@@ -66,8 +66,8 @@ export function pointerTrack(a: { from: number; duration: number; fps: number; s
       let t: { id: string } | undefined; for (const c of targets) if (c.frame - ARRIVE_EARLY <= f && !secret(c.frame) && visible(c.id, f)) t = c;
       const id = t?.id ?? ""; if (id !== cur) { cur = id; run = 0; }
       const m = byId.get(id); const pts: Pt[] = m ? (traces[id] ??= trace(m, geos[id], a.textWidth)) : [[meta.enter[0], meta.enter[1]], [meta.enter[0] + 90, meta.enter[1] + 24]];
-      if ((a.from + f) % cycle < move) run += (m && m.kind !== "text" ? SHAPE_PX_S : TEXT_PX_S) / fps;
-      goal = along(pts, run);
+      const moving = (a.from + f) % cycle < move; if (moving) run += (m && m.kind !== "text" ? SHAPE_PX_S : TEXT_PX_S) / fps;
+      goal = along(pts, run); if (!moving && Math.hypot(goal[0] - p[0], goal[1] - p[1]) < NEAR) goal = p; // a hand stops dead
     }
     const d: Pt = [(goal[0] - p[0]) * GAIN, (goal[1] - p[1]) * GAIN]; const n = Math.hypot(...d); const k = n > MAX_STEP ? MAX_STEP / n : 1;
     p = [p[0] + d[0] * k, p[1] + d[1] * k];

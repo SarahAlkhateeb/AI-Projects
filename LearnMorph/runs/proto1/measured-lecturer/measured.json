@@ -3,7 +3,7 @@
  "video": "lesson.mp4",
  "rows": {
   "new_elements_per_min": {
-   "rendered": 4.41,
+   "rendered": 4.7,
    "teacher_median": 3.9,
    "teacher_range": [
     2.34,
@@ -21,7 +21,7 @@
    "in_range": true
   },
   "morph_time_fraction": {
-   "rendered": 0.026,
+   "rendered": 0.019,
    "teacher_median": 0.003,
    "teacher_range": [
     0.001,
@@ -30,16 +30,16 @@
    "in_range": false
   },
   "element_build_s_median": {
-   "rendered": 2.0,
+   "rendered": 5.2,
    "teacher_median": 2.4,
    "teacher_range": [
     1.8,
     3.0
    ],
-   "in_range": true
+   "in_range": false
   },
   "build_time_fraction": {
-   "rendered": 0.3141,
+   "rendered": 0.5644,
    "teacher_median": 0.146,
    "teacher_range": [
     0.068,
@@ -48,34 +48,34 @@
    "in_range": false
   },
   "ink_share_drawn": {
-   "rendered": 0.0691,
+   "rendered": 0.7746,
    "teacher_median": 0.931,
    "teacher_range": [
     0.416,
     0.968
    ],
-   "in_range": false
+   "in_range": true
   },
   "ink_share_animated": {
-   "rendered": 0.4196,
+   "rendered": 0.2254,
    "teacher_median": 0.031,
    "teacher_range": [
     0.012,
     0.233
    ],
-   "in_range": false
+   "in_range": true
   },
   "ink_share_pop": {
-   "rendered": 0.5113,
+   "rendered": 0.0,
    "teacher_median": 0.02,
    "teacher_range": [
     0.014,
     0.543
    ],
-   "in_range": true
+   "in_range": false
   },
   "seconds_between_clears": {
-   "rendered": 12.8,
+   "rendered": 12.4,
    "teacher_median": 281.0,
    "teacher_range": [
     35.9,
@@ -93,7 +93,7 @@
    "in_range": true
   },
   "frozen_hold_p95_s": {
-   "rendered": 0.91,
+   "rendered": 1.0,
    "teacher_median": 2.17,
    "teacher_range": [
     1.46,
@@ -102,25 +102,25 @@
    "in_range": false
   },
   "no_new_content_hold_p95_s": {
-   "rendered": 10.65,
+   "rendered": 6.88,
    "teacher_median": 39.08,
    "teacher_range": [
     10.56,
     45.18
    ],
-   "in_range": true
+   "in_range": false
   },
   "small_mark_in_no_new_content": {
-   "rendered": 0.9325,
+   "rendered": 0.8548,
    "teacher_median": 0.843,
    "teacher_range": [
     0.707,
     0.892
    ],
-   "in_range": false
+   "in_range": true
   },
   "small_mark_near_spoken_text": {
-   "rendered": 0.5,
+   "rendered": 0.5385,
    "teacher_median": 0.465,
    "teacher_range": [
     0.13,
@@ -129,7 +129,7 @@
    "in_range": true
   },
   "small_mark_near_other_text": {
-   "rendered": 0.225,
+   "rendered": 0.1859,
    "teacher_median": 0.118,
    "teacher_range": [
     0.087,
@@ -138,7 +138,7 @@
    "in_range": false
   },
   "pen_switches_per_min": {
-   "rendered": 1.7,
+   "rendered": 1.34,
    "teacher_median": 0.94,
    "teacher_range": [
     0.0,
@@ -147,7 +147,7 @@
    "in_range": true
   },
   "onscreen_words_median": {
-   "rendered": 6.0,
+   "rendered": 2.0,
    "teacher_median": 3.0,
    "teacher_range": [
     1.0,
@@ -156,7 +156,7 @@
    "in_range": true
   },
   "wpm": {
-   "rendered": 137.3,
+   "rendered": 136.0,
    "teacher_median": 171.4,
    "teacher_range": [
     165.8,
@@ -165,7 +165,7 @@
    "in_range": false
   },
   "pause_s": {
-   "rendered": 0.69,
+   "rendered": 0.7,
    "teacher_median": 0.51,
    "teacher_range": [
     0.47,

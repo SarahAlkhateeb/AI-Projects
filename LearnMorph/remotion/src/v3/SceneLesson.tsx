@@ -6,7 +6,7 @@ import React, { useEffect, useMemo } from "react";
 import { AbsoluteFill, Freeze, Html5Audio, Sequence, continueRender, delayRender, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { SCENE_FADE, chainOf, parseProps, type Compiled, type CompiledScene } from "./compile";
 import { ensureFonts } from "./fonts";
-import { KitCtx, SceneInfoCtx, Stage, makeKit, smooth } from "./kit";
+import { KitCtx, SceneInfoCtx, Stage, makeKit, smooth, SCROLL_AT, SCROLL_END } from "./kit";
 import { issuesOf } from "./schema";
 import { V3_TEMPLATES } from "../templates/v3";
 import type { Interactive } from "../templates/v3_types";
@@ -25,11 +25,10 @@ const Fade: React.FC<{ scene: CompiledScene; tail: number; first: boolean; child
   return <AbsoluteFill data-lm-scene={scene.id} style={{ opacity: o }}>{children}</AbsoluteFill>;
 };
 
-/** Packs with `board: "scroll"`: the page moves instead of fading, SCROLL frames either side of the cut. `out`/`into`: 1 = on to new space, -1 = back up to an earlier board. */
-const SCROLL = 9;
+/** Packs with `board: "scroll"`: the page moves instead of fading, in the pause before the cut (from SCROLL_AT to SCROLL_END frames before it), so the pen starts on a page at rest. `out`/`into`: 1 = on to new space, -1 = back up to an earlier board. */
 const Page: React.FC<{ scene: CompiledScene; out: number; into: number; at: number; preroll?: boolean; children: React.ReactNode }> = ({ scene, out, into, at, preroll, children }) => {
-  const f = useCurrentFrame() - at; const d = scene.duration; const moved = (t: number) => 1080 * smooth((t + SCROLL) / (2 * SCROLL));
-  const dy = out && f > d - SCROLL ? -out * moved(f - d) : into && f < SCROLL ? into * (1080 - moved(f)) : 0;
+  const f = useCurrentFrame() - at; const d = scene.duration; const moved = (t: number) => 1080 * smooth((t + SCROLL_AT) / (SCROLL_AT - SCROLL_END));
+  const dy = out && f > d - SCROLL_AT ? -out * moved(f - d) : into && f < 0 ? into * (1080 - moved(f)) : 0;
   return <SceneInfoCtx.Provider value={{ from: scene.from, pointer: scene.pointer, secretUntil: scene.cp?.resumeFrame, dy, penHidden: !!preroll || f >= d }}>
     <AbsoluteFill data-lm-scene={scene.id} style={{ transform: dy ? `translateY(${dy}px)` : undefined }}>{preroll ? <Freeze frame={0}>{children}</Freeze> : children}</AbsoluteFill>
   </SceneInfoCtx.Provider>;
@@ -62,7 +61,7 @@ const GateProbe: React.FC = () => {
 };
 
 export const SceneLesson: React.FC<LessonProps> = ({ lesson, interactive, gate }) => {
-  const kit = useMemo(() => (lesson ? makeKit(lesson.pack, lesson.fps, !!gate?.hideText, (key) => { const p = lesson.assets[key]; if (!p) throw new Error(`asset "${key}" missing`); return url(p); }) : null), [lesson, gate?.hideText]);
+  const kit = useMemo(() => (lesson ? makeKit(lesson.pack, lesson.fps, !!gate?.hideText, (key) => { const p = lesson.assets[key]; if (!p) throw new Error(`asset "${key}" missing`); return url(p); }, lesson.drawings) : null), [lesson, gate?.hideText]);
   // Unknown or malformed props are an error here too, not only in the compiler.
   useMemo(() => { for (const s of lesson?.scenes ?? []) { const r = parseProps(s); if (!r.success) throw new Error(issuesOf(r.error, `scene ${s.id}.props`).join("; ")); } }, [lesson]);
   if (!lesson || !kit) return null;
@@ -74,12 +73,12 @@ export const SceneLesson: React.FC<LessonProps> = ({ lesson, interactive, gate }
         <Stage>
           {lesson.scenes.map((s, i) => {
             const scroll = lesson.pack.behaviour?.board === "scroll"; const way = (n?: CompiledScene) => (n && (n.props as { continues?: string }).continues ? -1 : 1);
-            const tail = s.fadeOut && i < lesson.scenes.length - 1 ? (scroll ? SCROLL : OUT) : 0;
+            const tail = s.fadeOut && i < lesson.scenes.length - 1 ? (scroll ? 0 : OUT) : 0;
             const Tpl = V3_TEMPLATES[s.template]; const chain = chainOf(lesson.scenes as any, s as any) as unknown as CompiledScene[];
             const tpl = <Tpl scene={s} chain={chain} lesson={lesson} assetUrl={assetUrl} interactive={interactive} />;
-            const page = { scene: s, out: tail ? way(lesson.scenes[i + 1]) : 0, into: s.fadeIn && i > 0 ? way(s) : 0 };
+            const page = { scene: s, out: s.fadeOut && i < lesson.scenes.length - 1 ? way(lesson.scenes[i + 1]) : 0, into: s.fadeIn && i > 0 ? way(s) : 0 };
             return (<React.Fragment key={s.id}>
-              {scroll && page.into !== 0 && <Sequence from={s.from - SCROLL} durationInFrames={SCROLL} name={`${s.id} scrolls in`}><Page {...page} at={SCROLL} preroll>{tpl}</Page></Sequence>}
+              {scroll && page.into !== 0 && <Sequence from={s.from - SCROLL_AT} durationInFrames={SCROLL_AT} name={`${s.id} scrolls in`}><Page {...page} at={SCROLL_AT} preroll>{tpl}</Page></Sequence>}
               <Sequence from={s.from} durationInFrames={s.duration + tail} name={`${s.id} · ${s.template}`}>
                 {!gate?.probe && s.audio.segments.map((seg, i) => (
                   <Sequence key={i} from={seg.from} durationInFrames={seg.duration} layout="none" name="narration">

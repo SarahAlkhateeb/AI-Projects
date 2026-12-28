@@ -8,6 +8,7 @@
 | `digital-blackboard/` | B | black board, coloured pen, drawn stroke by stroke and left on the board |
 | `paper-notebook/` | C | B's scenes on warm paper with dark ink: a different palette and picture set, no new template |
 | `measured-lecturer/` | measured | black board and the pen habits measured from the lecturer videos |
+| `measured-lecturer-vaccines/` | measured | the style-written vaccines lesson from `runs/lesson1/lecturer` in the lecturer look. A copy: only `style_pack` in its spec differs, and its audio and pictures live in `runs/lesson1/assets`, so the scripts below cannot rebuild it here |
 | `measured-3b1b/` | measured | black canvas and the build, morph and colour habits measured from the 3b1b videos |
 
 The first three were designed by eye. The two measured ones take their numbers and colours from `profiles/<teacher>/renderer_pack.json`;
@@ -49,13 +50,17 @@ A style pack may carry an optional `behaviour` block. A pack without it renders 
 | `pen.switches_per_min`, `pen.colors` | one pen for everything drawn, changed at that rate at the next element. Overrides the lesson's mark colours, so colour carries no meaning |
 | `board` | `scroll`: a board the next scene does not continue moves up out of view (and back down when a scene returns to an earlier board). `clear` or absent: it fades |
 | `element_build_s` | how long everything drawn on one anchor takes to appear, and how long a morph takes. Shortened when the next event comes sooner |
+| `hand.px_per_s`, `hand.stroke_px` | `drawn_live` packs only. Everything is drawn at this pen speed with a line this thick, pictures included (from their own SVG outlines: plain paths and circles; anything else is wiped in as before). The pen may run up to 2 s behind the voice before it hurries. Quiz slides become a small picture and a written list instead of boxes |
+| `attention_marks.per_min`, `.kinds` | some `emphasize` events also get a `circle`, `box` or `underline` drawn round their target, at most this often and only where it crosses no word. Goes away after 5 s |
 | palette role `watch` | the colour that marks and parts turn to while an `emphasize` event is on them. A lesson that paints anything with it is rejected |
+
+A checkpoint in the scene spec may carry `write_s` (0-5): silence before the pause so that a `hand` pack can finish writing the question. Other packs ignore it.
 
 For a pack with `pointer` the gate also fails if the picture is completely still for more than 2 s, think pauses included.
 
 ```bash
 # from the repository root: measures lesson.mp4 with the code that measured the teachers -> <look>/measured.json
-uv run --python cpython-3.12-macos-aarch64-none remotion/scripts/measure_look.py --pack measured-lecturer --teacher lecturer
+uv run --no-sync --python cpython-3.12-macos-aarch64-none remotion/scripts/measure_look.py --pack measured-lecturer --teacher lecturer
 ```
 
 In `measured-3b1b` the pack's yellow moved from `accent` to `watch`, and `accent` became white, so that yellow is only ever emphasis.

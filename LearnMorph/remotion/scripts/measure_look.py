@@ -7,7 +7,7 @@
 # ///
 """Measure a rendered lesson with the code that measured the source teachers, and put the numbers side by side.
 
-    uv run --python cpython-3.12-macos-aarch64-none remotion/scripts/measure_look.py --run proto1 --pack measured-lecturer --teacher lecturer
+    uv run --no-sync --python cpython-3.12-macos-aarch64-none remotion/scripts/measure_look.py --run proto1 --pack measured-lecturer --teacher lecturer
 
 Reads runs/<run>/<pack>/lesson.mp4 and profiles/<teacher>/style_pack.json; writes runs/<run>/<pack>/measured.json.
 Nothing under runs/_cache is written: the profiler's work folder is a temporary one. No LLM calls.

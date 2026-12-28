@@ -2,7 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { compileLesson, validateSpec, type AudioMeta, type Compiled, type Mode } from "../src/v3/compile";
+import { parsePath, reduceInstructions, serializeInstructions } from "@remotion/paths";
+import { compileLesson, imageKeys, validateSpec, type AudioMeta, type Compiled, type Mode } from "../src/v3/compile";
+import type { Drawing } from "../src/v3/kit";
 
 export const REMOTION_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ROOT = path.resolve(REMOTION_DIR, "..");
@@ -42,12 +44,31 @@ export function loadSpec(run: string, pack: string) {
   const packFile = path.join(runDir(run), "style_packs", `${raw.style_pack}.json`);
   return { raw, rawPack: readJson(packFile), specFile, packFile };
 }
+/** The lines of a plain SVG picture (paths and circles, moved and scaled by groups), or undefined if it has anything a pen cannot draw. */
+export function drawingOf(svg: string): Drawing | undefined {
+  const box = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/); if (!box) return undefined;
+  const lines: Drawing["lines"] = []; const stack: [number, number, number][] = [[0, 0, 1]];
+  for (const [, close, tag, body] of svg.replace(/<defs>\s*<\/defs>/g, "").matchAll(/<(\/?)([a-zA-Z]+)([^>]*)>/g)) {
+    if (tag === "svg" || tag === "title") continue; if (close) { if (tag === "g") stack.pop(); continue; }
+    const at = Object.fromEntries([...body.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]])); const [x, y, k] = stack[stack.length - 1];
+    if (tag === "g") { const m = (at.transform ?? "").match(/^(?:translate\(([-\d.]+)[ ,]+([-\d.]+)\))?\s*(?:scale\(([-\d.]+)\))?$/); if (!m) return undefined; stack.push([x + k * Number(m[1] ?? 0), y + k * Number(m[2] ?? 0), k * Number(m[3] ?? 1)]); continue; }
+    if (tag === "circle") { const [cx, cy, r] = [at.cx, at.cy, at.r].map(Number); at.d = `M ${cx - r} ${cy} A ${r} ${r} 0 1 1 ${cx + r} ${cy} A ${r} ${r} 0 1 1 ${cx - r} ${cy} Z`; }
+    else if (tag !== "path") return undefined;
+    if (at.transform || /url\(/.test(at.fill ?? "")) return undefined;
+    let i = 0; const d = serializeInstructions(reduceInstructions(parsePath(at.d))).replace(/-?\d*\.?\d+(?:e-?\d+)?/gi, (n) => String(Math.round(((i++ % 2 ? y : x) + Number(n) * k) * 10) / 10));
+    const stroke = at.stroke && at.stroke !== "none" ? at.stroke : undefined; const fill = at.fill !== "none" ? at.fill ?? "#000000" : undefined; if (!stroke && !fill) continue;
+    lines.push({ d, color: stroke ?? fill!, width: stroke ? Number(at["stroke-width"] ?? 1) * k : 0, opacity: Number(at.opacity ?? 1), ...(fill ? { fill } : {}) });
+  }
+  return { w: Number(box[1]), h: Number(box[2]), lines };
+}
 /** Validate + compile. Returns issues instead of throwing so the gate can report them all. */
 export function compileRun(run: string, pack: string, mode: Mode): { compiled?: Compiled; issues: string[] } {
   const { raw, rawPack } = loadSpec(run, pack); const assets = assetMap(run);
   const v = validateSpec(raw, rawPack, assets);
   if (v.issues.length || !v.spec || !v.pack) return { issues: v.issues };
+  const drawings: Record<string, Drawing> = {};
+  if (v.pack.behaviour?.hand) for (const k of new Set(v.spec.scenes.flatMap((s) => imageKeys(s.props)))) if (assets[k].endsWith(".svg")) { const d = drawingOf(fs.readFileSync(path.join(assetsDir(run), assets[k]), "utf8")); if (d) drawings[k] = d; }
   try {
-    return { compiled: compileLesson({ id: run, packName: pack, spec: v.spec, pack: v.pack, audio: loadAudio(run, v.spec.scenes.map((s) => s.id)), assets, mode }), issues: [] };
+    return { compiled: compileLesson({ id: run, packName: pack, spec: v.spec, pack: v.pack, audio: loadAudio(run, v.spec.scenes.map((s) => s.id)), assets, mode, drawings }), issues: [] };
   } catch (e: any) { return { issues: [String(e.message ?? e)] }; }
 }

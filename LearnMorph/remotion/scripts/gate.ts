@@ -25,6 +25,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PNG } from "pngjs";
 import { HEAD_S, imageKeys, wordsOf, type Compiled, type CompiledScene } from "../src/v3/compile";
+import { SCROLL_AT } from "../src/v3/kit";
 import { args, assetsDir, compileRun, loadSpec, runDir, writeJson } from "./lib";
 import { openSession, type Session } from "./remotion";
 
@@ -49,8 +50,8 @@ const inside = (a: Rect, b: Rect, tol = 2) => a[0] >= b[0] - tol && a[1] >= b[1]
 const R = (r: Rect) => `[${r.join(",")}]`;
 
 /** Local frames: two per second, plus the finished scene and, at a checkpoint, the frame it stops on. */
-export function sampleFrames(s: CompiledScene, fps: number): number[] {
-  const step = Math.floor(fps / LIMITS.samples_per_s); const end = s.duration - 10; const out = new Set<number>([end]);
+export function sampleFrames(s: CompiledScene, fps: number, scrolls = false): number[] {
+  const step = Math.floor(fps / LIMITS.samples_per_s); const end = s.duration - (scrolls && s.fadeOut ? SCROLL_AT + 1 : 10); /* a page that scrolls away is finished when it starts to move */ const out = new Set<number>([end]);
   for (let f = Math.round(step / 2); f < end; f += step) out.add(f);
   if (s.cp) out.add(s.cp.pauseFrame - 1);
   return [...out].sort((a, b) => a - b);
@@ -71,7 +72,7 @@ function staticChecks(run: string, pack: string, compiled: Compiled): Failure[] 
   const out: Failure[] = []; const { raw } = loadSpec(run, pack);
   for (const sc of raw.scenes) for (const e of sc.events ?? []) if (!String(sc.narration).includes(e.anchor_phrase)) out.push({ scene: sc.id, frame: null, check: "anchor", detail: `anchor phrase "${e.anchor_phrase}" is not in the narration` });
   for (const s of compiled.scenes) for (const e of s.events) {
-    const hold = s.cp && e.frame >= s.cp.resumeFrame ? s.cp.holdFrames : 0; const off = (e.frame - hold) / compiled.fps - HEAD_S - e.t_anchor;
+    const hold = s.cp && e.frame >= s.cp.resumeFrame ? s.cp.holdFrames + (compiled.pack.behaviour?.hand ? Math.round((s.cp.write_s ?? 0) * compiled.fps) : 0) : 0; const off = (e.frame - hold) / compiled.fps - HEAD_S - e.t_anchor;
     if (Math.abs(off) > LIMITS.max_event_offset_s + 1e-6) out.push({ scene: s.id, frame: e.frame, check: "sync", detail: `${e.action} ${e.target} is ${off.toFixed(2)} s from "${e.anchor_phrase}"` });
   }
   // a scene that opens on a bare canvas (not a full-bleed picture, not a continued drawing) must put something on it at once
@@ -153,7 +154,7 @@ async function gateMode(sess: Session, run: string, pack: string, mode: "video" 
   if (!compiled) return { mode, pass: false, failures: issues.map((d) => ({ scene: "*", frame: null, check: /anchor_phrase|resume_phrase/.test(d) ? "anchor" : "spec", detail: d })) as Failure[], scenes: [] as unknown[] };
   const failures = staticChecks(run, pack, compiled); const scenes: unknown[] = [];
   const comp = await sess.comp("SceneLesson", { lesson: compiled });
-  const jobs = compiled.scenes.flatMap((s) => sampleFrames(s, compiled.fps).map((lf, k, l) => ({ s, lf, k, last: k === l.length - 1 })));
+  const jobs = compiled.scenes.flatMap((s) => sampleFrames(s, compiled.fps, compiled.pack.behaviour?.board === "scroll").map((lf, k, l) => ({ s, lf, k, last: k === l.length - 1 })));
   const shots = await pool(jobs, 6, async ({ s, lf, k, last }) => {
       const frame = s.from + lf;
       // web export: before the pause nobody has answered; afterwards gate the busiest state (a wrong answer shows tick and cross)

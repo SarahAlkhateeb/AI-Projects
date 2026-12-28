@@ -184,6 +184,19 @@
    ]
   },
   "board": "scroll",
-  "element_build_s": 2.4
+  "element_build_s": 2.4,
+  "hand": {
+   "px_per_s": 600,
+   "stroke_px": 4.5
+  },
+  "attention_marks": {
+   "per_min": 0.8,
+   "kinds": [
+    "circle",
+    "underline",
+    "circle",
+    "box"
+   ]
+  }
  }
 }

@@ -31,6 +31,11 @@ export const StylePack = z.strictObject({
     board: z.enum(["clear", "scroll"]).optional(),
     /** Seconds one new element (everything drawn on one anchor) takes to appear, and a morph takes to finish. */
     element_build_s: z.number().min(0.3).max(5).optional(),
+    /** Only for `drawn_live`: everything, pictures included, is drawn at this pen speed (px of line per second) with a line of this thickness.
+     *  The pen may run up to 2 s behind the voice before it hurries. */
+    hand: z.strictObject({ px_per_s: z.number().min(100).max(1500), stroke_px: z.number().min(3).max(12) }).optional(),
+    /** Some emphasis events also get a ring, box or underline drawn around their target, at most this often. `kinds` is used in turn; repeat one to use it more. */
+    attention_marks: z.strictObject({ per_min: z.number().positive().max(6), kinds: z.array(z.enum(["circle", "box", "underline"])).min(1) }).optional(),
   }).optional(),
   attention: z.array(z.string()),
   rhythm: z.strictObject({ wpm: z.number(), pause_s: z.number().min(0).max(2), visual_lead_s: z.number().min(0).max(0.3), still_hold_p95_s: z.number() }),
@@ -119,6 +124,8 @@ export const Checkpoint = z.strictObject({
   /** Narration is cut just before this phrase: the pause (interactive) or the timed think (video) sits there. */
   resume_phrase: z.string().min(2),
   think_s: z.number().min(2).max(10),
+  /** Packs with `behaviour.hand` only: silence before the pause, so the pen can finish writing the question. Other packs ignore it. */
+  write_s: z.number().min(0).max(5).optional(),
 });
 export type Checkpoint = z.infer<typeof Checkpoint>;
 export const Scene = z.strictObject({

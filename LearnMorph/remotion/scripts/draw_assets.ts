@@ -9,7 +9,7 @@ import path from "node:path";
 import rough from "roughjs";
 import { args, assetsDir, readJson, runDir } from "./lib";
 
-type Look = { kind: "flat" | "pen"; bg: string; ink: string; cool: string; warm: string; accent: string; support: string; muted: string; wash: number; /** Body colour for looks that must stay inside a measured palette. */ tissue?: string; /** Blood cells keep two colours even in a one-pen look. */ blood?: [string, string] };
+type Look = { kind: "flat" | "pen"; bg: string; ink: string; cool: string; warm: string; accent: string; support: string; muted: string; wash: number; /** For packs whose pictures are drawn on screen: each line once, no shading. */ hand?: boolean; /** Body colour for looks that must stay inside a measured palette. */ tissue?: string; /** Blood cells keep two colours even in a one-pen look. */ blood?: [string, string] };
 const run = args().run ?? "proto1"; const S = readJson(path.join(runDir(run), "images", "shapes.json")); const gen = rough.generator();
 const PREFIX: Record<string, string> = { "geometric-morph": "gm", "digital-blackboard": "bb", "paper-notebook": "pn", "measured-lecturer": "ml", "measured-3b1b": "mb" };
 
@@ -24,16 +24,17 @@ function area(L: Look, d: string, color: string, o: { fill?: number; line?: numb
     defs += `<linearGradient id="${id}" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="${lighten(color, 0.22)}" stop-opacity="${f}"/><stop offset="1" stop-color="${lighten(color, -0.3)}" stop-opacity="${f}"/></linearGradient>`;
     return `<path d="${d}" fill="url(#${id})" stroke="${lighten(color, 0.3)}" stroke-width="${o.line ?? 5}" stroke-linejoin="round"/>`;
   }
+  if (L.hand) return `<path d="${d}" fill="${L.bg}"/>` + line(L, d, color, o.line ?? 7);
   const dr = gen.path(d, { seed: seedOf(d), roughness: 1.1, bowing: 0.8, stroke: color, strokeWidth: o.line ?? 7, ...(o.gap ? { fill: color, fillStyle: "hachure", hachureGap: o.gap, fillWeight: 3.4, hachureAngle: -40 } : {}) });
   const base = `<path d="${d}" fill="${o.solid ? color : L.bg}"/>` + (L.wash && !o.solid ? `<path d="${d}" fill="${color}" opacity="${L.wash}"/>` : "");
   return base + gen.toPaths(dr).map((p, i, all) => `<path d="${p.d}" stroke="${color}" stroke-width="${p.strokeWidth}" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="${all.length > 1 && i === 0 ? 0.7 : 1}"/>`).join("");
 }
 function line(L: Look, d: string, color: string, width = 8, op = 1) {
   if (L.kind === "flat") return `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
-  return gen.toPaths(gen.path(d, { seed: seedOf(d), roughness: 0.9, bowing: 0.7, stroke: color, strokeWidth: width })).map((p) => `<path d="${p.d}" stroke="${color}" stroke-width="${width}" fill="none" stroke-linecap="round" opacity="${op}"/>`).join("");
+  return gen.toPaths(gen.path(d, { seed: seedOf(d), roughness: 0.9, bowing: 0.7, stroke: color, strokeWidth: width, disableMultiStroke: !!L.hand })).map((p) => `<path d="${p.d}" stroke="${color}" stroke-width="${width}" fill="none" stroke-linecap="round" opacity="${op}"/>`).join("");
 }
 /** A tube: a wide stroke with a lighter core, or two pen edges. */
-const tube = (L: Look, d: string, color: string, w: number) => L.kind === "flat"
+const tube = (L: Look, d: string, color: string, w: number) => L.hand ? line(L, d, color) : L.kind === "flat"
   ? `<path d="${d}" fill="none" stroke="${lighten(color, -0.25)}" stroke-width="${w}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${lighten(color, 0.12)}" stroke-width="${w * 0.55}" stroke-linecap="round"/>`
   : `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${L.bg}" stroke-width="${w - 14}" stroke-linecap="round"/>${L.wash ? `<path d="${d}" fill="none" stroke="${color}" opacity="${L.wash}" stroke-width="${w - 14}" stroke-linecap="round"/>` : ""}`;
 const place = (body: string, x: number, y: number, k: number) => `<g transform="translate(${x} ${y}) scale(${k})">${body}</g>`;
@@ -48,8 +49,9 @@ const cell = (L: Look, x: number, y: number, r: number, color: string) => L.kind
 function heart(L: Look, o: { hole?: boolean; cells?: "apart" | "mixed" } = {}) {
   const h = S.heart; const pen = L.kind === "pen"; const muscle = pen ? L.ink : L.tissue ?? "#5B3550";
   const chamber = (d: string, c: string) => area(L, d, c, pen ? { gap: 15, line: 6 } : { line: 4 });
-  let s = tube(L, h.vena, L.cool, 74) + tube(L, h.pulm, L.cool, 66) + tube(L, h.aorta, L.warm, 76) + area(L, h.muscle, muscle, { line: 8 });
-  s += chamber(h.ra, L.cool) + chamber(h.rv, L.cool) + chamber(h.la, L.warm) + chamber(h.lv, L.warm);
+  if (L.hand && !o.hole) return line(L, h.muscle, muscle); // inside a small sketch the outline is enough
+  let s = L.hand ? area(L, h.muscle, muscle) : tube(L, h.vena, L.cool, 74) + tube(L, h.pulm, L.cool, 66) + tube(L, h.aorta, L.warm, 76) + area(L, h.muscle, muscle, { line: 8 });
+  s += (L.hand ? "" : chamber(h.ra, L.cool)) + chamber(h.rv, L.cool) + (L.hand ? "" : chamber(h.la, L.warm)) + chamber(h.lv, L.warm);
   if (o.hole) s += `<path d="M 440 560 C 480 545 540 545 590 556 L 594 640 C 550 652 500 652 470 642 Z" fill="${L.bg}"/>` + line(L, "M 458 556 C 500 544 540 544 566 552 M 480 646 C 520 656 552 656 584 646", L.accent, 9);
   const apart = [[330, 560, 0], [385, 620, 0], [430, 700, 0], [340, 640, 0], [640, 560, 1], [690, 600, 1], [640, 690, 1], [688, 520, 1]];
   const mixed = [[330, 560, 0], [530, 598, 0], [640, 640, 0], [385, 640, 1], [640, 550, 1], [470, 590, 1], [440, 700, 1], [690, 600, 0], [630, 720, 1], [350, 620, 0]];
@@ -58,7 +60,7 @@ function heart(L: Look, o: { hole?: boolean; cells?: "apart" | "mixed" } = {}) {
 }
 function lungs(L: Look) {
   const c = L.kind === "flat" ? L.tissue ?? "#C98BA6" : L.ink; const l = S.lungs;
-  return area(L, l.left, c, { line: 8 }) + area(L, l.right, c, { line: 8 }) + line(L, l.pipe, L.kind === "flat" ? L.ink : L.muted, 20) + line(L, l.twigs, L.kind === "flat" ? L.ink : L.muted, 9, 0.8);
+  return area(L, l.left, c, { line: 8 }) + area(L, l.right, c, { line: 8 }) + line(L, l.pipe, L.kind === "flat" ? L.ink : L.muted, 20) + (L.hand ? "" : line(L, l.twigs, L.kind === "flat" ? L.ink : L.muted, 9, 0.8));
 }
 function person(L: Look, vessels = true) {
   const c = L.kind === "flat" ? L.tissue ?? "#566384" : L.ink; const p = S.person;
@@ -69,7 +71,7 @@ function person(L: Look, vessels = true) {
 function fish(L: Look) {
   const f = S.fish; const flat = L.kind === "flat"; const c = flat ? L.tissue ?? "#1D3156" : L.ink; const fin = flat ? L.cool : L.ink;
   return area(L, f.tail, fin, { line: 7, gap: flat ? undefined : 26 }) + area(L, f.dorsal, fin, { line: 7, gap: flat ? undefined : 26 }) + area(L, f.belly, fin, { line: 7, gap: flat ? undefined : 26 }) + area(L, f.body, c, { line: 8 }) +
-    line(L, f.scales, flat ? L.cool : L.muted, 6, flat ? 0.3 : 0.55) + line(L, f.gills, L.accent, 11) + area(L, f.eye, L.ink, { solid: true, line: 4 }) + area(L, f.pupil, L.kind === "flat" ? "#10131C" : L.bg, { solid: true, line: 2 }) + line(L, f.mouth, L.ink, 7);
+    (L.hand ? "" : line(L, f.scales, flat ? L.cool : L.muted, 6, flat ? 0.3 : 0.55)) + line(L, f.gills, L.accent, 11) + area(L, f.eye, L.ink, { solid: true, line: 4 }) + area(L, f.pupil, L.kind === "flat" ? "#10131C" : L.bg, { solid: true, line: 2 }) + line(L, f.mouth, L.ink, 7);
 }
 function frog(L: Look) {
   const g = S.frog; const c = L.support; const flat = L.kind === "flat"; const eye = flat ? "#F2EFE6" : L.bg;
@@ -89,7 +91,7 @@ const out = path.join(assetsDir(run), "img"); fs.mkdirSync(out, { recursive: tru
 for (const file of fs.readdirSync(path.join(runDir(run), "style_packs"))) {
   const name = file.replace(/\.json$/, ""); const pre = PREFIX[name]; if (!pre) continue; const pack = readJson(path.join(runDir(run), "style_packs", file));
   const hex = Object.fromEntries(pack.canvas.palette.map((p: any) => [p.role, p.hex])); const paper = pack.canvas.texture === "paper";
-  const L = { kind: pack.build.mode === "drawn_live" ? "pen" : "flat", bg: pack.canvas.background, ...hex, wash: paper ? 0.16 : pack.behaviour ? 0 : 0.1, ...(pack.behaviour ? { tissue: lighten(hex.muted, -0.45) } : {}), ...(pack.behaviour?.pen ? { blood: [hex.cool, hex.warm], cool: hex.ink, warm: hex.ink, accent: hex.ink, support: hex.ink, muted: hex.ink } : {}) } as Look;
+  const L = { kind: pack.build.mode === "drawn_live" ? "pen" : "flat", bg: pack.canvas.background, ...hex, wash: paper ? 0.16 : pack.behaviour ? 0 : 0.1, hand: !!pack.behaviour?.hand, ...(pack.behaviour ? { tissue: lighten(hex.muted, -0.45) } : {}), ...(pack.behaviour?.pen ? { blood: [hex.cool, hex.warm], cool: hex.ink, warm: hex.ink, accent: hex.ink, support: hex.ink, muted: hex.ink } : {}) } as Look;
   const save = (key: string, w: number, h: number, draw: () => string) => { uid = 0; defs = ""; const body = draw(); fs.writeFileSync(path.join(out, `${pre}_${key}.svg`), `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${defs}</defs>${body}</svg>`); };
   save("heart", 1000, 1000, () => heart(L)); save("lungs", 1000, 900, () => lungs(L)); save("person", 520, 1000, () => person(L)); save("fish", 1000, 660, () => fish(L)); save("frog", 1000, 800, () => frog(L));
   save("hero", 1920, 1080, () => halo(L, 1330, 540, 760, L.cool, 0.3) + halo(L, 1450, 560, 560, L.warm, 0.24) + place(heart(L), 860, 50, 0.98));

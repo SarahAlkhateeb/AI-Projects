@@ -15,12 +15,18 @@ import { FONT_CLEAN } from "./fonts";
 import { pointerTrack, type PointerMeta } from "./pointer";
 
 // ---------- kit (style pack -> rendering decisions)
-export type Kit = { pack: StylePack; hex: (r: Role) => string; bg: string; drawn: boolean; fontFamily: string; hideText: boolean; fps: number; assetUrl: (key: string) => string; /** The reserved emphasis colour, if the pack has one. */ watch?: string; /** Frames one element takes to appear, if the pack says so. */ buildFrames?: number };
+export type Kit = { pack: StylePack; hex: (r: Role) => string; bg: string; drawn: boolean; fontFamily: string; hideText: boolean; fps: number; assetUrl: (key: string) => string; /** The reserved emphasis colour, if the pack has one. */ watch?: string; /** Frames one element takes to appear, if the pack says so. */ buildFrames?: number; /** Pen speed and thickness, for packs that draw everything by hand. */ hand?: { px_per_s: number; stroke_px: number }; /** The lines of a picture, for packs that draw them. `a&b`: lines both pictures share; `a-b`: lines only the first has. */ drawing: (key: string) => Drawing | undefined };
+/** A picture asset as pen lines, in its own coordinates. */
+export type Drawing = { w: number; h: number; lines: { d: string; color: string; width: number; opacity: number; fill?: string }[] };
+function findDrawing(all: Record<string, Drawing>, key: string): Drawing | undefined {
+  const m = key.match(/^(\w+)([&-])(\w+)$/); if (!m) return all[key]; const a = all[m[1]], b = all[m[3]]; if (!a || !b) return undefined;
+  const id = (l: Drawing["lines"][number]) => `${l.d}|${l.color}`; const has = new Set(b.lines.map(id)); return { ...a, lines: a.lines.filter((l) => has.has(id(l)) === (m[2] === "&")) };
+}
 export const KitCtx = createContext<Kit>(null as unknown as Kit);
 export const useKit = () => useContext(KitCtx);
-export function makeKit(pack: StylePack, fps: number, hideText = false, assetUrl: (key: string) => string = (k) => k): Kit {
+export function makeKit(pack: StylePack, fps: number, hideText = false, assetUrl: (key: string) => string = (k) => k, drawings: Record<string, Drawing> = {}): Kit {
   const map = Object.fromEntries(pack.canvas.palette.map((p) => [p.role, p.hex])) as Record<Role, string>;
-  return { pack, hex: (r) => map[r] ?? map.ink, bg: pack.canvas.background, drawn: pack.build.mode === "drawn_live", fontFamily: FONT_CLEAN, hideText, fps, assetUrl, watch: map.watch, buildFrames: pack.behaviour?.element_build_s ? Math.round(pack.behaviour.element_build_s * fps) : undefined };
+  return { pack, hex: (r) => map[r] ?? map.ink, bg: pack.canvas.background, drawn: pack.build.mode === "drawn_live", fontFamily: FONT_CLEAN, hideText, fps, assetUrl, watch: map.watch, buildFrames: pack.behaviour?.element_build_s ? Math.round(pack.behaviour.element_build_s * fps) : undefined, hand: pack.build.mode === "drawn_live" ? pack.behaviour?.hand : undefined, drawing: (key) => findDrawing(drawings, key) };
 }
 /** Where the scene sits in the lesson: needed by the resting pen, and by a board that is being scrolled (`dy`) under it. */
 export type SceneInfo = { from: number; pointer?: PointerMeta; secretUntil?: number; dy: number; penHidden: boolean };
@@ -53,7 +59,7 @@ function strokeTextPaths(text: string, x: number, y: number, size: number, ancho
 
 // ---------- geometry
 /** `cost` is pen time in px-equivalents: shading lines are scribbled about four times faster than outlines. */
-export type Stroke = { d: string; color: string; width: number; len: number; cost: number; opacity: number };
+export type Stroke = { d: string; color: string; width: number; len: number; cost: number; opacity: number; fill?: string };
 export type Geo = { strokes: Stroke[]; total: number; fill?: { d: string; color: string } };
 const gen = rough.generator();
 
@@ -91,7 +97,21 @@ const plain = (d: string, color: string, width: number): Stroke[] => getSubpaths
 
 /** Turn one mark into strokes. Deterministic: Rough.js is seeded from the mark id. */
 export function markGeometry(m: Mark, kit: Kit, colorOverride?: string): Geo {
+  if (!kit.hand) return geometry(m, kit, colorOverride);
+  const g = geometry(m, kit, colorOverride); const thin = kit.hand.stroke_px; // one pen thickness (a line meant to be a slab stays one); shading costs what it takes
+  const strokes = g.strokes.map((s) => ({ ...s, width: m.kind !== "picture" && s.width > 12 ? s.width : Math.min(s.width, thin), cost: s.width ? s.len : 1 })); return { ...g, strokes, total: strokes.reduce((n, s) => n + s.cost, 0) };
+}
+const nums = (d: string, f: (n: number, i: number) => number) => { let i = 0; return d.replace(/-?\d*\.?\d+(?:e-?\d+)?/gi, (n) => String(r1(f(Number(n), i++)))); };
+/** A picture's lines, fitted into the mark's box. The pack's ink, and any colour the pack does not have, becomes the pen's. */
+function pictureStrokes(m: Extract<Mark, { kind: "picture" }>, kit: Kit, color: string): Stroke[] {
+  const pic = kit.drawing(m.image); if (!pic) return []; const k = Math.min(m.w / pic.w, m.h / pic.h); const ox = m.x + (m.w - pic.w * k) / 2, oy = m.y + (m.h - pic.h * k) / 2;
+  const own = new Set([kit.bg, ...kit.pack.canvas.palette.map((p) => p.hex)].map((c) => c.toLowerCase())); const ink = (c: string) => (own.has(c.toLowerCase()) && c.toLowerCase() !== kit.hex("ink").toLowerCase() ? c : color);
+  // a patch (filled, no outline) is what hides the lines behind a shape: it is laid down whole and costs the pen nothing
+  return pic.lines.flatMap((l) => (l.width ? getSubpaths : (d: string) => [d])(nums(l.d, (n, i) => (i % 2 ? oy : ox) + n * k)).map((d) => { const len = getLength(d); return { d, color: ink(l.color), width: l.width && Math.max(3, l.width * k), len, cost: len, opacity: l.opacity, ...(l.fill ? { fill: ink(l.fill) } : {}) }; })).filter((s) => s.len >= 1);
+}
+function geometry(m: Mark, kit: Kit, colorOverride?: string): Geo {
   const color = colorOverride ?? kit.hex(m.color); let strokes: Stroke[] = []; let fill: Geo["fill"];
+  if (m.kind === "picture" && kit.hand) strokes = pictureStrokes(m, kit, color);
   if (m.kind === "picture") return { strokes, total: 1100 }; // wiped in, about as long as a short label takes to write
   if (m.kind === "hinge") { const a = ((m.start === "open" ? m.open : m.shut) * Math.PI) / 180; return markGeometry({ id: m.id, kind: "line", color: m.color, width: m.width, from: m.at, to: [m.at[0] + Math.cos(a) * m.length, m.at[1] + Math.sin(a) * m.length] }, kit, colorOverride); }
   if (m.kind === "text") {
@@ -103,7 +123,7 @@ export function markGeometry(m: Mark, kit: Kit, colorOverride?: string): Geo {
     else if (m.kind === "arrow") { const a = arrowParts(m.from, m.to, m.bend, m.width); strokes = [...roughStrokes(gen.path(a.shaft, { ...o, roughness: 0.5 }), color, m.width), ...roughStrokes(gen.path(a.head, { ...o, roughness: 0.3, preserveVertices: true }), color, m.width)]; }
     else if (m.kind === "brace") strokes = roughStrokes(gen.path(bracePath(m.from, m.to, m.depth), { ...o, roughness: 0.4 }), color, m.width);
     else {
-      const f = m.fill ? { fill: kit.hex(m.fill), fillStyle: "hachure", hachureGap: 17, hachureAngle: -41, fillWeight: 3 } : {};
+      const f = m.fill ? { fill: kit.hex(m.fill), fillStyle: "hachure", hachureGap: kit.hand ? 40 : 17, hachureAngle: -41, fillWeight: 3 } : {};
       const d = m.kind === "rect" ? gen.rectangle(m.x, m.y, m.w, m.h, { ...o, ...f }) : gen.ellipse(m.cx, m.cy, m.rx * 2, m.ry * 2, { ...o, ...f, roughness: 0.6 });
       strokes = roughStrokes(d, color, m.width, m.fill ? kit.hex(m.fill) : undefined);
     }
@@ -124,12 +144,35 @@ export type MarkTL = { start: number; dur: number; erase?: number; emph: number[
 const PEN_PX_PER_S = 1500; const WRITE_PX_PER_S = 1150; const CLEAN_FRAMES = 12; const DONE = -1e6;
 /** The pen is down at least this long before a scene ends, so the finished drawing is seen at rest. */
 const REST_FRAMES = 15;
+/** A scrolling board moves on from SCROLL_AT to SCROLL_END frames before the cut. */
+export const SCROLL_AT = 24, SCROLL_END = 12;
+
+/** How far a hand may fall behind the voice, in frames, before it has to hurry. */
+const LATE = 60;
+/** Hand pace: marks are drawn one after another in the order they are called for, never faster than needed to stay within LATE. */
+function handTimeline(groups: { frame: number; items: { id: string; until: number }[] }[], duration: number, kit: Kit, geos: Record<string, Geo>, tl: Record<string, MarkTL>) {
+  const last = duration - (kit.pack.behaviour?.board === "scroll" ? SCROLL_AT + 2 : REST_FRAMES); const base = kit.hand!.px_per_s / kit.fps; let at = -Infinity;
+  const q = groups.flatMap((g, gi) => g.items.map((it, k) => ({ id: it.id, F: g.frame, first: k === 0, group: gi, len: Math.max(20, geos[it.id].total), due: Math.max(g.frame + 6, Math.min(it.until, last, (groups[gi + 1]?.frame ?? Infinity) + LATE)) })));
+  let stretch = 1;
+  q.forEach((it, i) => {
+    at = Math.max(at, it.F); let v = base; let sum = 0; for (let j = i; j < q.length; j++) { sum += q[j].len; v = Math.max(v, sum / Math.max(4, q[j].due - at)); }
+    if (it.first) { // a short element is written calmly when there is time for it
+      const T = q.filter((o) => o.group === it.group).reduce((n, o) => n + o.len, 0) / v; const room = Math.min((groups[it.group + 1]?.frame ?? Infinity) - 2, ...q.filter((o) => o.group === it.group).map((o) => o.due)) - at;
+      stretch = Math.max(1, Math.min(2.5, (kit.buildFrames ?? 0) / T, room / T));
+    }
+    const d = Math.max(3, Math.floor((it.len / v) * stretch)); tl[it.id] = { start: Math.round(at), dur: d, emph: [] }; at = Math.round(at) + d;
+  });
+}
 
 export function buildTimeline(marks: Mark[], carried: Mark[], events: TimedEvent[], duration: number, kit: Kit, geos: Record<string, Geo>, quick: Set<string> = new Set()): Record<string, MarkTL> {
   const tl: Record<string, MarkTL> = {}; for (const m of carried) tl[m.id] = { start: DONE, dur: 1, emph: [] };
   const draws = events.filter((e) => e.action === "draw" && marks.some((m) => m.id === e.target));
   const frames = [...new Set(draws.map((e) => e.frame))].sort((a, b) => a - b);
-  frames.forEach((F, gi) => {
+  const erasedAt = (id: string) => Math.min(Infinity, ...events.filter((e) => e.action === "erase" && e.target === id).map((e) => e.frame - 2));
+  if (kit.hand) {
+    for (const e of draws) if (e.frame <= DONE / 2) tl[e.target] = { start: DONE, dur: 1, emph: [] }; else if (quick.has(e.target)) tl[e.target] = { start: e.frame, dur: 8, emph: [] };
+    handTimeline(frames.filter((F) => F > DONE / 2).map((F) => ({ frame: F, items: draws.filter((e) => e.frame === F && !quick.has(e.target)).map((e) => ({ id: e.target, until: Math.min(e.until ?? Infinity, erasedAt(e.target)) })) })).filter((g) => g.items.length), duration, kit, geos, tl);
+  } else frames.forEach((F, gi) => {
     const group = draws.filter((e) => e.frame === F);
     if (F <= DONE / 2) { for (const e of group) tl[e.target] = { start: DONE, dur: 1, emph: [] }; return; }
     const room = Math.min(frames[gi + 1] !== undefined ? frames[gi + 1] - 2 : Infinity, duration - REST_FRAMES) - F;
@@ -178,19 +221,20 @@ export const MarkLayer: React.FC<{ marks: Mark[]; carried?: Mark[]; events: Time
   const pics = new Set(all.filter((m) => m.kind === "picture").map((m) => m.id)); const endOp = (m: Mark) => (pics.has(m.id) || (m.kind === "text" && m.on.some((o) => pics.has(o))) ? 1 : layerOpacity);
   let pen: { x: number; y: number; color: string } | null = null; let penStart = -Infinity;
   const pictures = all.map((m) => {
-    if (m.kind !== "picture") return null; const t = tl[m.id]; if (!t || f < t.start) return null;
+    if (m.kind !== "picture" || geos[m.id].strokes.length) return null; const t = tl[m.id]; if (!t || f < t.start) return null;
     const raw = clamp01((f - t.start + 1) / t.dur); const erased = t.erase !== undefined ? clamp01((f - t.erase) / ERASE_FRAMES) : 0; if (erased >= 1) return null;
     const p = grow(raw); const op = (1 - erased) * (kit.drawn ? 1 : p) * endOp(m);
     return <div key={m.id} data-lm="image" data-lm-id={m.id} data-lm-p={r1(raw * (1 - erased))} data-lm-anim={raw < 1 || erased > 0 ? 1 : 0} style={{ position: "absolute", left: m.x, top: m.y, width: m.w, height: m.h, opacity: op,
       ...(kit.drawn ? { clipPath: `inset(0 ${(1 - raw) * 100}% 0 0)` } : { transform: `scale(${0.96 + 0.04 * p})` }) }}><Img src={kit.assetUrl(m.image)} style={{ width: "100%", height: "100%", objectFit: "contain" }} /></div>;
   });
   const nodes = all.map((m) => {
-    const t = tl[m.id]; if (m.kind === "picture" || !t || f < t.start) return null;
+    const t = tl[m.id]; if ((m.kind === "picture" && !geos[m.id].strokes.length) || !t || f < t.start) return null;
     const geo = geos[m.id]; const ov = override?.(m.id); const raw = clamp01((f - t.start + 1) / t.dur);
     const erased = t.erase !== undefined ? clamp01((f - t.erase) / ERASE_FRAMES) : 0; if (erased >= 1) return null;
     const opacity = (1 - erased) * (ov?.opacity ?? 1) * endOp(m); const bump = resting ? 0 : emphAt(t.emph, f); /* a pack with a pointer points instead */ const lit = kit.watch ? watchAt(t.emph, f) : 0; const sw = m.kind === "hinge" ? swingAt(m, t.swings ?? [], f) : null; const color = toWatch(kit, ov?.color ?? kit.hex(m.color), lit);
     const attrs: Record<string, string | number> = { "data-lm-id": m.id, "data-lm-p": r1(raw * (1 - erased)), "data-lm-anim": raw < 1 || erased > 0 || bump > 0 || (lit > 0 && lit < 1) || sw?.moving ? 1 : 0, "data-lm-color": color, "data-lm-dim": ov?.opacity ?? 1, "data-lm-shape": m.kind };
     if (m.kind === "text") Object.assign(attrs, { "data-lm": "text", "data-lm-words": m.text, "data-lm-size": kit.drawn ? r1(strokeEffectivePx(m.size)) : m.size, "data-lm-on": m.on.join(",") });
+    else if (m.kind === "picture") attrs["data-lm"] = "image";
     else attrs["data-lm"] = "fill" in m && m.fill ? "block" : "stroke";
     const hidden = m.kind === "text" && kit.hideText ? { visibility: "hidden" as const } : {};
     if (m.kind === "text" && !kit.drawn && kit.buildFrames) { // written on, letter by letter, over the pack's build time
@@ -211,14 +255,14 @@ export const MarkLayer: React.FC<{ marks: Mark[]; carried?: Mark[]; events: Time
         {geo.strokes.map((s, i) => <path key={i} d={s.d} fill="none" stroke={paint(s.color)} strokeWidth={s.width * wMul} strokeLinecap="round" strokeLinejoin="round" {...(p < 1 ? evolvePath(p, s.d) : {})} />)}</>;
     } else if (raw >= 1 || quickSet.has(m.id)) {
       // finished: merge strokes that share a look into one path
-      const groups = new Map<string, Stroke[]>(); for (const s of geo.strokes) { const k = `${s.color}|${s.width}|${s.opacity}`; groups.set(k, [...(groups.get(k) ?? []), s]); }
-      body = [...groups.entries()].map(([k, ss]) => <path key={k} d={ss.map((s) => s.d).join(" ")} fill="none" stroke={paint(ss[0].color)} strokeOpacity={ss[0].opacity} strokeWidth={ss[0].width * wMul} strokeLinecap="round" strokeLinejoin="round" />);
+      const groups = new Map<string, Stroke[]>(); for (const [i, s] of geo.strokes.entries()) { const k = m.kind === "picture" ? String(i) : `${s.color}|${s.width}|${s.opacity}`; groups.set(k, [...(groups.get(k) ?? []), s]); }
+      body = [...groups.entries()].map(([k, ss]) => <path key={k} d={ss.map((s) => s.d).join(" ")} fill={ss[0].fill ? paint(ss[0].fill) : "none"} stroke={paint(ss[0].color)} strokeOpacity={ss[0].opacity} strokeWidth={ss[0].width * wMul} strokeLinecap="round" strokeLinejoin="round" />);
     } else {
       const drawnLen = raw * geo.total; let acc = 0;
       body = geo.strokes.map((s, i) => {
         const sp = clamp01((drawnLen - acc) / s.cost); acc += s.cost; if (sp <= 0) return null;
         if (sp < 1 && t.start > penStart) { const pt = getPointAtLength(s.d, Math.min(s.len, sp * s.len)); if (pt) { pen = { x: pt.x, y: pt.y, color: s.color }; penStart = t.start; } }
-        return <path key={i} d={s.d} fill="none" stroke={s.color} strokeOpacity={s.opacity} strokeWidth={s.width} strokeLinecap="round" strokeLinejoin="round" {...(sp < 1 ? evolvePath(sp, s.d) : {})} />;
+        return <path key={i} d={s.d} fill={s.fill && sp >= 1 ? s.fill : "none"} stroke={s.color} strokeOpacity={s.opacity} strokeWidth={s.width} strokeLinecap="round" strokeLinejoin="round" {...(sp < 1 ? evolvePath(sp, s.d) : {})} />;
       });
     }
     return <g key={m.id} {...attrs} transform={sw && m.kind === "hinge" ? `rotate(${r1(sw.turn)} ${m.at[0]} ${m.at[1]})` : undefined} opacity={opacity * (kit.drawn && quickSet.has(m.id) ? raw : 1)} style={hidden}>{body}</g>;

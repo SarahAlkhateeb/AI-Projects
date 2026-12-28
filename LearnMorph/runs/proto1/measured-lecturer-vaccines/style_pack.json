@@ -1,0 +1,202 @@
+{
+ "canvas": {
+  "background": "#000000",
+  "texture": "none",
+  "palette": [
+   {
+    "hex": "#cbd749",
+    "role": "ink"
+   },
+   {
+    "hex": "#9017be",
+    "role": "accent"
+   },
+   {
+    "hex": "#839ad0",
+    "role": "cool"
+   },
+   {
+    "hex": "#e66b52",
+    "role": "warm"
+   },
+   {
+    "hex": "#56bf59",
+    "role": "support"
+   },
+   {
+    "hex": "#efe9e6",
+    "role": "muted"
+   }
+  ]
+ },
+ "build": {
+  "mode": "drawn_live",
+  "new_elements_per_min": 3.9,
+  "accumulates": true
+ },
+ "attention": [
+  "colour_change"
+ ],
+ "rhythm": {
+  "wpm": 171.4,
+  "pause_s": 0.51,
+  "visual_lead_s": 0.0,
+  "still_hold_p95_s": 39.08
+ },
+ "text": {
+  "onscreen_words_median": 3.0,
+  "text_narration_overlap": 0.172
+ },
+ "evidence": [
+  {
+   "video_id": "rAof9Ld5sOg",
+   "t": 241.2
+  },
+  {
+   "video_id": "bRZmfc1YFsQ",
+   "t": 120.6
+  },
+  {
+   "video_id": "N2PpRnFqnqY",
+   "t": 300.0
+  },
+  {
+   "video_id": "-rsYk4eCKnA",
+   "t": 240.6
+  },
+  {
+   "video_id": "BDWqwcTtZa0",
+   "t": 0.5
+  },
+  {
+   "video_id": "rAof9Ld5sOg",
+   "t": 531.6
+  },
+  {
+   "video_id": "bRZmfc1YFsQ",
+   "t": 54.8
+  },
+  {
+   "video_id": "N2PpRnFqnqY",
+   "t": 72.6
+  },
+  {
+   "video_id": "-rsYk4eCKnA",
+   "t": 776.6
+  },
+  {
+   "video_id": "BDWqwcTtZa0",
+   "t": 475.6
+  },
+  {
+   "video_id": "rAof9Ld5sOg",
+   "t": 187.7
+  },
+  {
+   "video_id": "bRZmfc1YFsQ",
+   "t": 53.9
+  },
+  {
+   "video_id": "N2PpRnFqnqY",
+   "t": 148.0
+  },
+  {
+   "video_id": "-rsYk4eCKnA",
+   "t": 180.0
+  },
+  {
+   "video_id": "BDWqwcTtZa0",
+   "t": 63.7
+  },
+  {
+   "video_id": "rAof9Ld5sOg",
+   "t": 84.0
+  },
+  {
+   "video_id": "bRZmfc1YFsQ",
+   "t": 12.0
+  },
+  {
+   "video_id": "N2PpRnFqnqY",
+   "t": 40.0
+  },
+  {
+   "video_id": "-rsYk4eCKnA",
+   "t": 309.0
+  },
+  {
+   "video_id": "BDWqwcTtZa0",
+   "t": 349.0
+  },
+  {
+   "video_id": "rAof9Ld5sOg",
+   "t": 81.8
+  },
+  {
+   "video_id": "bRZmfc1YFsQ",
+   "t": 11.0
+  },
+  {
+   "video_id": "N2PpRnFqnqY",
+   "t": 343.4
+  },
+  {
+   "video_id": "-rsYk4eCKnA",
+   "t": 687.8
+  },
+  {
+   "video_id": "BDWqwcTtZa0",
+   "t": 516.0
+  },
+  {
+   "video_id": "rAof9Ld5sOg",
+   "t": 522.6
+  },
+  {
+   "video_id": "bRZmfc1YFsQ",
+   "t": 102.2
+  },
+  {
+   "video_id": "N2PpRnFqnqY",
+   "t": 50.6
+  },
+  {
+   "video_id": "-rsYk4eCKnA",
+   "t": 284.2
+  },
+  {
+   "video_id": "BDWqwcTtZa0",
+   "t": 542.6
+  }
+ ],
+ "behaviour": {
+  "pointer": {
+   "moving_share": 0.84
+  },
+  "pen": {
+   "switches_per_min": 0.94,
+   "colors": [
+    "ink",
+    "cool",
+    "warm",
+    "support",
+    "muted"
+   ]
+  },
+  "board": "scroll",
+  "element_build_s": 2.4,
+  "hand": {
+   "px_per_s": 600,
+   "stroke_px": 4.5
+  },
+  "attention_marks": {
+   "per_min": 0.8,
+   "kinds": [
+    "circle",
+    "underline",
+    "circle",
+    "box"
+   ]
+  }
+ }
+}
