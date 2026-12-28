@@ -3,7 +3,7 @@
  *   npx tsx scripts/tts.ts --run proto1 --pack geometric-morph
  * Writes runs/<run>/assets/audio/<scene>.mp3 + <scene>.json (text, alignment, duration, model, voice, cost).
  * Resumable: a scene whose stored text, voice, model and speed already match is skipped.
- * LM_TTS_SPEED (0.7-1.2, default 1.0) is sent as voice_settings.speed. The docs say Speed is not available for v3 or v4 (28 Dec 2026).
+ * LM_TTS_SPEED (0.7-1.2, default 1.0) is sent as voice_settings.speed. eleven_v4 ignores it without an error (measured 28 Dec 2026); the docs say v3 has no Speed either.
  * Voice: a stock ElevenLabs voice only. Never pass a cloned voice id here (CLAUDE.md rule 5).
  * API verified against elevenlabs.io/docs/api-reference/text-to-speech/convert-with-timestamps (27 Dec 2026).
  */
@@ -18,7 +18,8 @@ const VOICE = process.env.LM_TTS_VOICE ?? "JBFqnCBsd6RMkjVDRZzb"; // "George", a
 const MODEL = process.env.LM_TTS_MODEL ?? "eleven_v4";
 const SPEED = Number(process.env.LM_TTS_SPEED || 1);
 if (!(SPEED >= 0.7 && SPEED <= 1.2)) throw new Error(`LM_TTS_SPEED is "${process.env.LM_TTS_SPEED}"; it must be a number from 0.7 to 1.2`);
-if (SPEED !== 1 && /^eleven_v[34]/.test(MODEL)) console.warn(`warning: ElevenLabs' docs say Speed is not available for ${MODEL}; LM_TTS_SPEED=${SPEED} may have no effect. Try one scene before recording them all.`);
+if (SPEED !== 1 && MODEL.startsWith("eleven_v4")) console.warn(`warning: eleven_v4 ignores speed; measured 28 Dec 2026: no change. LM_TTS_SPEED=${SPEED} will re-record the clips at the same pace.`);
+if (SPEED !== 1 && MODEL.startsWith("eleven_v3")) console.warn(`warning: ElevenLabs' docs say Speed is not available for ${MODEL}; LM_TTS_SPEED=${SPEED} may have no effect.`);
 const key = process.env.ELEVENLABS_API_KEY; if (!key) throw new Error("ELEVENLABS_API_KEY missing");
 
 const scenes: { id: string; narration: string }[] = loadSpec(run, pack).raw.scenes;
