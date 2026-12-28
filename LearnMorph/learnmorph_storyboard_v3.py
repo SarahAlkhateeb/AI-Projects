@@ -19,12 +19,14 @@ drawing from the pictures stage and is expanded into ordinary `path` marks befor
 """
 
 import argparse
+import ast
 import base64
 import colorsys
 import contextlib
 import fcntl
 import hashlib
 import http.client
+import inspect
 import json
 import math
 import os
@@ -33,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import urllib.error
 import urllib.request
@@ -59,8 +62,9 @@ FPS = 30
 SMALL_OK = int(os.getenv("LM_WS8_SMALL_OK", "1"))  # weight of small remarks accepted at the first try; 3 saves a round when money is short
 MAX_STILL_S = 4.0  # longest stretch of speech with nothing drawn, moved or pointed at, for looks without a moving pen tip
 LATE_S = 3.0  # how long after it is said a thing may still be missing from the screen
+EARLY_S = 2.0  # how long before it is said a word may be written
+READ_S = 0.5  # shortest time a word must stand there, from when it is said, to count as shown
 WRITE_S = 2.0  # silence at a question so that a slow pen can finish writing it
-CHECKS = "2026-12-28 exact times, must-see list"  # change this when a check in this file changes: saved scenes are then checked again
 SERIOUS = 4  # weight from which an issue must not be left in a finished lesson
 
 
@@ -91,6 +95,8 @@ class Lesson:
         self.pointer, self.hand, self.one_pen = bool(b.get("pointer")), (b.get("hand") or {}).get("px_per_s"), bool(b.get("pen"))
         self.build_s = b.get("element_build_s") or (2.4 if self.drawn else 1.0)
         self.target = targets(teacher)
+        self.process = {}  # how this result was checked and what was left out; goes into gate_report.json and CHANGES.md
+        self.trust, self.pace = "", False  # --trust-saved-judgements, --pace-checks
 
     def log(self, msg):
         line = f"{time.strftime('%H:%M:%S')} [{self.name}] {msg}"
@@ -140,6 +146,29 @@ def stage(path, key, produce):
     result = produce()
     jdump(path, {"inputs": key, "result": result})
     return result
+
+
+def supersede(ls, why):
+    """From the moment something is made or checked again, the finished files no longer belong to a verdict: they move to stale/ and the report says so. Looks made from the same scenes too."""
+    twins = ls.state / "twins.json"
+    for out in [ls.out, *(ls.root / n for n in (jload(twins) if twins.exists() else []))]:
+        for f in [*out.glob("lesson*.mp4"), *out.glob("lesson*.html"), *out.glob("stats.json"), *out.glob("measured.json")]:
+            (out / "stale").mkdir(exist_ok=True)
+            os.replace(f, out / "stale" / f.name)
+        rep, notes = out / "gate_report.json", out / "CHANGES.md"
+        if rep.exists() and "superseded" not in jload(rep):
+            jdump(rep, {**jload(rep), "pass": False, "superseded": {"why": why, "when": time.strftime("%Y-%m-%d %H:%M:%S")}})
+            if notes.exists():
+                notes.write_text(f"**Superseded: {why}. What follows is about the files in stale/.**\n\n{notes.read_text()}")
+            ls.log(f"the finished files in {out.name}/ moved to stale/: {why}")
+
+
+def anew(ls, why, produce):
+    """`produce`, but the finished files are out of date from then on."""
+    def run():
+        supersede(ls, why)
+        return produce()
+    return run
 
 
 # --------------------------------------------------------------------------- API and money
@@ -691,7 +720,10 @@ def tts_needed(ls, scenes):
 def stage_tts(ls, plan, draft=False):
     stub = [{"id": s["id"], "narration": s["narration"]} for s in plan["scenes"]]
     jdump(ls.root / "scenes" / f"_tts_{ls.prefix}.json", spec_of(ls, stub))
+    why = "the voice of some scenes was made again"
     if draft:
+        if any(tts_needed(ls, [s]) and not is_drafted(ls, s) for s in stub):
+            supersede(ls, why)
         made = [s["id"] for s in stub if tts_needed(ls, [s]) and draft_audio(ls, s)]
         ls.log(f"DRAFT voice (macOS `say`) for {len(made)} scenes; run again without --draft-voice before anyone sees this")
         return
@@ -706,10 +738,17 @@ def stage_tts(ls, plan, draft=False):
         finally:
             book["tts_chars"] = before + n - tts_needed(ls, stub)  # a refused call costs nothing
             jdump(ls.root / "spend.json", book)
+            if tts_needed(ls, stub) < n:  # not when every call was refused: then nothing has changed
+                supersede(ls, why)
     ls.log(f"tts at speed {ls.speed}: " + r.stdout.strip().splitlines()[-1])
 
 
 DRAFT = "draft-macos-say"
+
+
+def is_drafted(ls, s, rate=155):
+    f = ls.root / "assets" / "audio" / f"{s['id']}.json"
+    return f.exists() and [audio(ls, s["id"]).get(k) for k in ("text", "voice_id", "model_id")] == [s["narration"], DRAFT, f"say {rate}"]
 
 
 def draft_audio(ls, s, rate=155):
@@ -717,7 +756,7 @@ def draft_audio(ls, s, rate=155):
     d = ls.root / "assets" / "audio"
     d.mkdir(parents=True, exist_ok=True)
     text, starts, silences, t, parts = s["narration"], [], [], 0.0, []
-    if (d / f"{s['id']}.json").exists() and [audio(ls, s["id"]).get(k) for k in ("text", "voice_id", "model_id")] == [text, DRAFT, f"say {rate}"]:
+    if is_drafted(ls, s, rate):
         return False
     with tempfile.TemporaryDirectory() as tmp:
         for k, m in enumerate(re.finditer(r".+?(?:[,;:.?!]+(?=\s|$)|$)\s*", text, re.S)):
@@ -754,14 +793,73 @@ def timed_words(ls, sid):
 
 
 # --------------------------------------------------------------------------- stage: what must be seen
-NUM_WORDS = {w: n for n, w in enumerate("two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(), 2)}
-NUM_WORDS |= {"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100, "thousand": 1000, "million": 10 ** 6, "billion": 10 ** 9}
-NUMBER = re.compile(r"\d[\d,.]*\d|\d|\b(?:" + "|".join(NUM_WORDS) + r")s?\b", re.I)
+SMALL = {w: n for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), 1)}
+SMALL |= {w: 10 * n for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
+SCALES = {"dozen": 12, "thousand": 1000, "million": 10 ** 6, "billion": 10 ** 9}
+FIXED = {"half": 0.5, "twice": 2, "thrice": 3, "\u00bd": 0.5, "\u00bc": 0.25, "\u00be": 0.75}
+
+
+def number_at(toks, i, near):
+    """(value, index after it) of the number that starts at token i, or None. `near(j)`: token j follows the one before it with only a space or a hyphen between."""
+    def one(j):
+        w = toks[j][0]
+        return w[:-1] if w.endswith("s") and w[:-1] in SMALL | SCALES | {"hundred": 0} else w
+
+    def big(j):
+        return j < len(toks) and near(j) and (one(j) in SCALES or one(j) == "hundred")
+    w, j, total, cur, room, below = one(i), i, 0, None, math.inf, math.inf
+    if w in ("a", "an"):
+        if not big(i + 1):
+            return None
+        cur, room, j = 1, 0, i + 1
+    elif w in FIXED:
+        k = i + 2 if i + 1 < len(toks) and near(i + 1) and toks[i + 1][0] == "a" else i + 1
+        if w != "half" or not big(k):
+            return FIXED[w], i + 1
+        cur, room, j = 0.5, 0, k
+    while j < len(toks) and (j == i or near(j)):
+        w = one(j)
+        if w[0].isdigit():
+            if j != i:
+                break
+            cur, room = float(w.replace(",", "")), 0
+        elif w in SMALL and SMALL[w] < room:
+            cur, room = (cur or 0) + SMALL[w], 10 if SMALL[w] >= 20 else 0
+        elif w == "hundred" and (cur is None or cur < 100):
+            cur, room = (1 if cur is None else cur) * 100, 100
+        elif w in SCALES and SCALES[w] < below:
+            total, below = total + (1 if cur is None else cur) * SCALES[w], SCALES[w]
+            cur, room, j = None, math.inf, j + 1
+            if w == "dozen":
+                break
+            continue
+        elif w == "and" and (room == 100 or (total and cur is None)) and j + 1 < len(toks) and near(j + 1) and one(j + 1) in SMALL and not big(j + 2):
+            pass  # a hundred and five
+        else:
+            break
+        j += 1
+    return None if j == i else (total + (cur or 0), j)
+
+
+def terms(text):
+    """[(as compared, start, end, is a number)] of every word: lower case, and every number, spoken or written, as one figure ("sixty-five", "a million", "2.5 million")."""
+    low = str(text).lower()
+    toks = [(m.group(), m.start(), m.end()) for m in re.finditer(r"[a-z]+|\d[\d,.]*\d|\d|[\u00bc-\u00be]", low)]
+    out, i = [], 0
+    while i < len(toks):
+        n = number_at(toks, i, lambda j: re.fullmatch(r"[\s\u2010\u2011-]+", low[toks[j - 1][2]:toks[j][1]]) is not None) if not re.search(r"\..*\.", toks[i][0]) else None
+        if n:
+            out.append((f"{n[0]:.6f}".rstrip("0").rstrip("."), toks[i][1], toks[n[1] - 1][2], True))
+            i = n[1]
+        else:
+            out.append((*toks[i], False))
+            i += 1
+    return out
 
 
 def numbers_in(text):
-    """[(start, end, as spoken)] of every year, figure and number word."""
-    return [(m.start(), m.end(), m.group()) for m in NUMBER.finditer(text)]
+    """[(start, end, as spoken)] of every number that must be accounted for. A bare "one" is left out: it is nearly always "that one", not a count."""
+    return [(a, b, text[a:b]) for _, a, b, n in terms(text) if n and text[a:b].lower() not in ("one", "ones")]
 
 
 MUST_SYSTEM = """A narrated lesson is about to be drawn. For every ordinary scene you list what a viewer must see on screen when it is said. You get each scene's words,
@@ -833,43 +931,67 @@ def must_text(ls, sid, items):
 
 
 def plain(text):
-    """For comparing what is written with what is said: lower case, number words as figures, no separators."""
-    ws = re.findall(r"[a-z]+|\d[\d,.]*\d|\d", str(text).lower())
-    return " ".join(str(NUM_WORDS.get(w, w)).replace(",", "") for w in ws)
+    """For comparing what is written with what is said."""
+    return " ".join(w for w, *_ in terms(text))
 
 
 def shown_texts(sc, tl):
-    """[(text, first second on the voice's clock, second it goes or None)] of every word on screen, labels of parts included."""
+    """[(text, first second on the voice's clock, second it goes or None, new in this scene)] for every stretch in which words can be read, labels of parts included."""
     lead = tl["speech"][0] / FPS
-    out = [(m["text"], (m["start"] or 0) / FPS - lead, None if m["erase"] is None else m["erase"] / FPS - lead) for m in tl["marks"] if m.get("text") and m["start"] is not None]
+    out = [(m["text"], (m["start"] or 0) / FPS - lead, None if m["erase"] is None else m["erase"] / FPS - lead, not m["carried"]) for m in tl["marks"] if m.get("text") and m["start"] is not None]
     states = {**{s["id"]: s for s in sc["props"].get("states", [])}, **(tl.get("known") or {})}  # `known`: every state of the object in full, earlier scenes included
-    first = [(p, -1e6) for p in (states.get(tl.get("start_state")) or {}).get("parts", {}).values()]
-    for e in tl["events"]:
-        if e["action"] == "morph" and e["target"] in states:
-            first += [(p, e["frame"]) for p in states[e["target"]].get("parts", {}).values()]
-    return out + [(p["label"], f / FPS - lead, None) for p, f in first if p and p.get("label") and p.get("opacity", 1) > 0.3]
+    steps = [(-1e6, tl.get("start_state")), *sorted((e["frame"], e["target"]) for e in tl["events"] if e["action"] == "morph")]
+    on = {}  # part -> (label, since frame)
+    for f, name in steps:
+        if name not in states:
+            continue
+        now = {k: str(p["label"]) for k, p in states[name].get("parts", {}).items() if p and p.get("label") and p.get("opacity", 1) > 0.3}
+        for k in [k for k, (label, _) in on.items() if now.get(k) != label]:
+            label, since = on.pop(k)
+            out.append((label, since / FPS - lead, f / FPS - lead, since >= 0))
+        for k, label in now.items():
+            on.setdefault(k, (label, f))
+    return out + [(label, since / FPS - lead, None, since >= 0) for label, since in on.values()]
 
 
-def unwritten(ls, sc, tl, items):
-    """Figures and words that must be written and are not, or too late. Compared with the compiled timeline, not with sampled frames."""
-    texts, out = shown_texts(sc, tl), []
+def written_words(ls, sc, tl, items):
+    """For each word that must be written: (item, word, second it is said, first second it is said anywhere in the scene, stretches in which it can be read).
+    Word by word: "doses, boosters" may be two labels; each counts from when it is itself said, else from the end of the phrase."""
+    texts = [(plain(t), a, gone, new) for t, a, gone, new in shown_texts(sc, tl)]
+    starts, said_words = audio(ls, sc["id"])["alignment"]["starts"], terms(sc["narration"])
     for it in items:
         if it["how"] != "written":
             continue
-        begin, spoken = sc["narration"].index(it["words"]), list(re.finditer(r"[A-Za-z]+|\d[\d,.]*\d|\d", it["words"]))
-        starts, worst = audio(ls, sc["id"])["alignment"]["starts"], None
-        for w in plain(it["write"]).split():  # word by word: "doses, boosters" may be two labels; each counts from when it is itself said, else from the end of the phrase
-            own = [m for m in spoken if plain(m.group()) == w]
-            said = starts[begin + (own or spoken)[0 if own else -1].start()]
-            at = [a for t, a, gone in texts if f" {w} " in f" {plain(t)} " and (gone is None or gone > said)]
-            late = min(at) - said if at else math.inf
-            if worst is None or late > worst[0]:
-                worst = (late, said)
-        if worst and worst[0] == math.inf:
-            out.append(f"\"{it['write']}\" is said at {worst[1]:.1f} s and must be written, but never is")
-        elif worst and worst[0] > LATE_S:
-            out.append(f"\"{it['write']}\" is said at {worst[1]:.1f} s but written only at {sum(worst):.1f} s")
-    return out
+        begin = sc["narration"].index(it["words"])
+        spoken = terms(it["words"])
+        for w in plain(it["write"]).split():
+            own = [a for v, a, *_ in spoken if v == w]
+            said = starts[begin + (own[0] if own else spoken[-1][1])]
+            first = min([starts[a] for v, a, *_ in said_words if v == w] + [said])
+            yield it, w, said, first, [(a, gone, new) for t, a, gone, new in texts if f" {w} " in f" {t} "]
+
+
+def unwritten(ls, sc, tl, items):
+    """Figures and words that must be readable when they are said, or at most LATE_S later, and are not. Compared with the compiled timeline, not with sampled frames."""
+    worst = {}
+    for it, _, said, _, at in written_words(ls, sc, tl, items):
+        can_read = [a for a, gone, _ in at if gone is None or gone - max(a, said) >= READ_S]
+        late = min(can_read) - said if can_read else math.inf
+        if late > worst.get(id(it), (-math.inf,))[0]:
+            worst[id(it)] = (late, said, it["write"], max((g for _, g, _ in at if g is not None), default=None))
+    return [f"\"{what}\" is said at {said:.1f} s and must be written, but " + (f"was gone at {gone:.1f} s" if gone is not None else "never is") if late == math.inf else
+            f"\"{what}\" is said at {said:.1f} s but written only at {said + late:.1f} s" for late, said, what, gone in worst.values() if late > LATE_S]
+
+
+def early_texts(ls, sc, tl, items):
+    """Words this scene writes more than EARLY_S before they are first said: they give away what is coming."""
+    out = {}
+    for it, _, said, first, at in written_words(ls, sc, tl, items):
+        ok = [(a, new) for a, gone, new in at if gone is None or gone > said]
+        if ok and all(new for _, new in ok) and first - min(a for a, _ in ok) > EARLY_S:
+            a = min(a for a, _ in ok)
+            out.setdefault(id(it), f"\"{it['write']}\" is written at {a:.1f} s but first said at {first:.1f} s; write it as it is said")
+    return list(out.values())
 
 
 # --------------------------------------------------------------------------- stage: pictures
@@ -1589,7 +1711,9 @@ def try_scene(ls, sch, sketches, done, s, raw):
         return sc, [(10, i) for i in tl["issues"]], None
     me = with_start(tl["scenes"])[-1]
     items = s.get("must", [])
-    issues = [(3, i) for i in scene_checks(ls, me, s["want"])] + [(SERIOUS, i) for i in late_strokes(me) + unwritten(ls, sc, me, items)]
+    issues = [(3, i) for i in scene_checks(ls, me, s["want"])] + [(SERIOUS, i) for i in late_strokes(me) + unwritten(ls, sc, me, items)] + [(1, i) for i in early_texts(ls, sc, me, items)]
+    if ls.pace:
+        issues += [(SERIOUS, i) for i in pace_issues(ls, pace(ls, sc["narration"], me))]
     node(ls, "scripts/gate.ts", "--run", ls.run, "--pack", work, "--mode", "video", "--length", "0-9999", check=False)
     issues += gate_issues(jload(ls.root / work / "gate_report.json")["exports"][0]["failures"], s["id"])
     issues = list(dict.fromkeys(issues))
@@ -1708,15 +1832,43 @@ def scene_key(system, user, pics):
     return digest(system, user, WRITER, [p.get("strokes") for p in pics.values() if p["use"] == "board"])
 
 
-def checks_version():
-    """Changes when the code checks, the judge or the renderer change: saved scenes are then checked again, and only rewritten if they fail."""
-    files = [*sorted((REMOTION / "src" / "v3").glob("*.ts*")), *sorted((REMOTION / "src" / "templates").glob("*.ts*")), REMOTION / "scripts" / "gate.ts"]
-    return digest(CHECKS, JUDGE, JUDGE_SYSTEM, JUDGE_SCHEMA, [f.read_text() for f in files if f.exists()])
+NOT_CHECKS = {"ask", "node", "tool", "jload", "jdump", "audio", "digest", "Lesson"}  # plumbing: a change there does not change a verdict
+
+
+def check_sources(*names):
+    """{name: what it says} of these functions and of everything in this file they use, however deep. Comments and docstrings do not count, prompts and limits do."""
+    here, out, todo = globals(), {}, list(names)
+    while todo:
+        n = todo.pop()
+        if n in out or n in NOT_CHECKS or n not in here:
+            continue
+        v = here[n]
+        if not inspect.isfunction(v):
+            if not inspect.ismodule(v) and not callable(v) and not isinstance(v, Path):
+                out[n] = repr(v)
+            continue
+        if v.__module__ != __name__:
+            continue
+        tree = ast.parse(textwrap.dedent(inspect.getsource(v)))
+        for d in ast.walk(tree):
+            if isinstance(d, ast.FunctionDef) and ast.get_docstring(d) is not None:
+                d.body = d.body[1:] or [ast.Pass()]
+        out[n] = ast.dump(tree)
+        todo += sorted({x.id for x in ast.walk(tree) if isinstance(x, ast.Name)})
+    return out
+
+
+def checks_version(pace=False):
+    """Changes when the checks in this file, the judge or the renderer change: saved scenes are then checked again, and only rewritten if they fail."""
+    src = REMOTION / "src"
+    files = [*src.glob("v3/*"), *src.glob("templates/*"), src / "motion.ts", *(REMOTION / "scripts" / f"{n}.ts" for n in ("gate", "lib", "remotion"))]
+    return digest(check_sources("try_scene", "rank", "TOOL_TS"), pace, {str(f.relative_to(REMOTION)): f.read_text() for f in sorted(files) if f.is_file()})
 
 
 def stage_scenes(ls, plan, pics, remarks=None):
     """Every scene in order. Returns (scenes, defects that survived every round). `remarks`: {scene id: what a later look at the lesson found}."""
-    remarks, checks = remarks or {}, checks_version()
+    remarks, checks = remarks or {}, checks_version(ls.pace)
+    ls.process.pop("trusted_saved_judgements", None)
     must = stage(ls.state / "must.json", digest([s["narration"] for s in plan["scenes"]], [s["idea"] for s in plan["scenes"]], MUST_SYSTEM, WRITER), lambda: stage_must(ls, plan))
     sch = tool(ls, "schema")
     system = scene_system(ls, sch, plan)
@@ -1740,16 +1892,21 @@ def stage_scenes(ls, plan, pics, remarks=None):
         s["meant"] = f"\n\nHow recurring things are drawn in this lesson; that is settled, so do not object to it:\n{cast_text(plan)}" + (
             "\n\nA look at the whole lesson asked for this. Report it as serious if it is not done:\n- " + "\n- ".join(notes) if notes else "")
         s["must"] = must.get(s["id"], [])
-        board += must_text(ls, s["id"], s["must"])
+        board += must_text(ls, s["id"], s["must"]) + (pace_text(ls) if ls.pace else "")
         base = scene_key(system, user, pics)
         b = jload(f) if f.exists() else {}
         old = b if b.get("base") == base else None
-        if not old or old["board"] != board or old["notes"] != notes or old.get("checks") != checks:
+        if not old or old["board"] != board or old["notes"] != notes or (old.get("checks") != checks and not ls.trust):
+            supersede(ls, f"{s['id']} is being {'checked again' if old and old['notes'] == notes else 'made'}")
             b = {**make_scene(ls, sch, sketches, done, s, system, user, board, notes, old), "base": base, "board": board, "notes": notes, "checks": checks}
             jdump(f, b)
+        elif old.get("checks") != checks:
+            ls.process.setdefault("trusted_saved_judgements", {"why": ls.trust, "scenes": []})["scenes"].append(s["id"])
         done.append(b["scene"])
         tls[s["id"]], last_on[s["board"]] = b["timeline"], s["id"]
         defects += [{"scene": s["id"], "stage": "scenes", "what": t} for t in b["unresolved"]]
+    if "trusted_saved_judgements" in ls.process:
+        ls.log(f"--trust-saved-judgements ({ls.trust}): not checked again although the checks or the renderer changed: {', '.join(ls.process['trusted_saved_judgements']['scenes'])}")
     return done, defects
 
 
@@ -1788,7 +1945,7 @@ def stage_pictures(ls, plan, remarks=None):
         notes = said.get(p["name"], [])
         colors = [c["hex"] for c in ls.look["canvas"]["palette"]]
         out[p["name"]] = stage(ls.state / "pictures" / f"{p['name']}.json", digest(p, notes, pic_system(ls, pic_box(p)), PIC_JUDGE_SYSTEM, colors, WRITER, JUDGE),
-                               lambda p=p, notes=notes: stage_picture(ls, p, notes))
+                               anew(ls, f"picture {p['name']} is being drawn again", lambda p=p, notes=notes: stage_picture(ls, p, notes)))
     return share(ls, out, plan.get("shared", []))
 
 
@@ -1840,9 +1997,11 @@ def make_lesson(ls, plan, look=True):
         defects += [{"scene": p["name"], "stage": "pictures", "what": f"picture does not match its brief: {t}"} for p in pics.values() for t in p["unresolved"]]
         if not look:
             ls.log("the look at the whole lesson was left out (--skip-look)")
+            ls.process["whole_lesson_look"] = {"done_on_this_version": False, "why": "--skip-look", "earlier_looks_that_led_to_changes": book["looks"]}
             return pics, scenes, defects
         found = consistency(ls, plan, scenes)
-        jdump(ls.state / "last_look.json", found)
+        jdump(ls.state / "last_look.json", {"at": fingerprints(ls, scenes), "found": found})
+        ls.process["whole_lesson_look"] = {"done_on_this_version": True, "earlier_looks_that_led_to_changes": book["looks"]}
         for d in found:
             ls.log(f"whole lesson, look {book['looks'] + 1}: {'SERIOUS ' if d['serious'] else ''}{d['scene']}: {d['what'][:240]}")
         bad = [d for d in found if d["serious"]]
@@ -1854,18 +2013,103 @@ def make_lesson(ls, plan, look=True):
         jdump(f, book)
 
 
+# --------------------------------------------------------------------------- drawing pace (off unless asked for)
+PACE_SHARE = 0.25  # most of a scene's time with the pen down; the lecturer measured has a median of 0.15, up to 0.31
+
+
+def pace(ls, narration, sc):
+    """How busy the pen is in one compiled scene. A line belongs to the phrase that calls for it, even if the pen gets to it later."""
+    lead, starts = sc["speech"][0], audio(ls, sc["id"])["alignment"]["starts"]
+    phrases = [{"text": m.group().strip(), "at": starts[m.start()], "pen_s": 0.0, "things": set()} for m in re.finditer(r"\S.*?(?:[,;:.?!]+(?=\s|$)|$)", narration, re.S)]
+    called = {e["target"]: e["frame"] for e in sc["events"] if e["action"] == "draw"}
+    own = [m for m in sc["marks"] if not m["carried"] and m["start"] is not None and m["start"] >= 0]
+    for m in own:
+        t = (called.get(m["id"], m["start"]) - lead) / FPS
+        p = [q for q in phrases if q["at"] <= t + 0.05] or phrases[:1]
+        p[-1]["pen_s"] += m["dur"] / FPS
+        p[-1]["things"].add(re.sub(r"(_\d+)?(_[ab])?$", "", m["id"]) if not m["id"].startswith("ring_") else m["id"])
+    down = merge([(m["start"], m["start"] + m["dur"]) for m in own], 0)
+    ends = [0, *[b for _, b in down]]
+    rests = [a - b for (a, _), b in zip([*down, (sc["duration"], 0)], ends, strict=True)]
+    secs = sc["duration"] / FPS
+    return {"id": sc["id"], "seconds": round(secs, 1), "pen_down_s": round(sum(b - a for a, b in down) / FPS, 1), "share": round(sum(b - a for a, b in down) / sc["duration"], 2),
+            "marks": len(own), "ink_px": round(sum(m["len"] for m in own)), "longest_rest_s": round(max(rests) / FPS, 1),
+            "phrases": [{**p, "things": len(p["things"]), "pen_s": round(p["pen_s"], 1)} for p in phrases]}
+
+
+def pace_issues(ls, r):
+    most = ls.target["element_build_s"][0]
+    out = [f"the pen draws for {p['pen_s']} s on the phrase \"{p['text'][:60]}\"; at most {most} s: draw less there, or point at what stands there already" for p in r["phrases"] if p["pen_s"] > most]
+    return out + ([f"the pen is down for {r['share']:.0%} of the scene; at most {PACE_SHARE:.0%}. Let it rest and point"] if r["share"] > PACE_SHARE else [])
+
+
+def pace_text(ls):
+    return (f"\n\nDrawing pace, checked: each phrase (up to a comma or full stop) may call for at most {ls.target['element_build_s'][0]} s of drawing, and the pen may be down for at most "
+            f"{PACE_SHARE:.0%} of the scene. Draw only what the explanation needs; elsewhere use `emphasize` on what stands there already.")
+
+
+def pace_report(ls):
+    """What the finished lesson would score, from its compiled timeline. Changes nothing that is finished and costs nothing. Question scenes are not counted: their handwriting is not in the timeline."""
+    words_ = {s["id"]: s["narration"] for s in jload(ls.out / "scene_spec.json")["scenes"]}
+    rows = [pace(ls, words_[s["id"]], s) for s in with_start(tool(ls, "timeline", ls.run, ls.pack, "video")["scenes"]) if s["template"] != "checkpoint"]
+    most = ls.target["element_build_s"][0]
+    for r in rows:
+        print(f"{r['id']}: pen down {r['pen_down_s']} of {r['seconds']} s ({r['share']:.0%}), {r['marks']} marks, {r['ink_px']} px, longest rest {r['longest_rest_s']} s, "
+              f"{sum(p['pen_s'] > most for p in r['phrases'])} of {len(r['phrases'])} phrases over {most} s (most: {max(p['pen_s'] for p in r['phrases'])} s)")
+    secs, ph = sum(r["seconds"] for r in rows), [p for r in rows for p in r["phrases"]]
+    print(f"all: pen down {sum(r['pen_down_s'] for r in rows) / secs:.0%} (limit {PACE_SHARE:.0%} a scene), {sum(r['marks'] for r in rows) / secs * 60:.1f} marks and {sum(r['ink_px'] for r in rows) / secs * 60:.0f} px a minute; "
+          f"{sum(r['share'] > PACE_SHARE for r in rows)} of {len(rows)} scenes and {sum(p['pen_s'] > most for p in ph)} of {len(ph)} phrases over the limit")
+    return rows
+
+
 # --------------------------------------------------------------------------- final
-def weak_points(ls, plan):
-    """What was seen and left: measured rates and sizes out of range, and every remark that was not serious. They do not stop a lesson, but they are told."""
-    out = [{"scene": plan["scenes"][p["scene"] - 1]["id"], "stage": "remark on the plan, given to the scene writer", "what": f"{p['problem']} Suggested: {p['fix']}"} for p in plan.get("remarks", [])
-           if not (p["serious"] and plan["scenes"][p["scene"] - 1]["checkpoint"])]
+def fingerprints(ls, scenes):
+    """{scene id: digest of what is seen in it}, to tell whether a remark is about the scene as it is now."""
+    img = ls.root / "assets" / "img"
+    pics = {f.stem: f.read_text() for f in sorted(img.glob("*.svg"))}
+    return {s["id"]: digest(s, [svg for k, svg in pics.items() if f'"{k}"' in json.dumps(s)]) for s in scenes}
+
+
+def weak_points(ls, plan, scenes):
+    """What was seen in this version and left: measured rates and sizes out of range, and every remark that was not serious. They do not stop a lesson, but they are told.
+    Remarks on the plan came before anything was drawn, and remarks of a look on a scene that has changed since may be dealt with: both are reported apart, never as weak points."""
+    out = []
     for s in plan["scenes"]:
         f = ls.state / "scenes" / f"{s['id']}.json"
         for w, t in jload(f)["issues"] if not s["checkpoint"] and f.exists() else []:
             if w < SERIOUS:
                 out.append({"scene": s["id"], "stage": "measured style" if w == 3 else "scenes", "what": t})
-    f = ls.state / "last_look.json"
-    return out + [{"scene": d["scene"], "stage": "whole lesson", "what": d["what"]} for d in (jload(f) if f.exists() else []) if not d["serious"]]
+    f, now = ls.state / "last_look.json", fingerprints(ls, scenes)
+    look = jload(f) if f.exists() else {"at": {}, "found": []}
+    if isinstance(look, list):  # written before versions were kept
+        look = {"at": {}, "found": look}
+    small = [d for d in look["found"] if not d["serious"]]
+    current = [d for d in small if d["scene"] in now and look["at"].get(d["scene"]) == now[d["scene"]]]
+    out += [{"scene": d["scene"], "stage": "whole lesson", "what": d["what"]} for d in current]
+    ls.process["remarks_on_earlier_versions"] = len(small) - len(current)
+    ls.process["remarks_on_the_plan"] = [{"scene": plan["scenes"][p["scene"] - 1]["id"], "what": remark_text(p)} for p in plan.get("remarks", [])
+                                         if not (p["serious"] and plan["scenes"][p["scene"] - 1]["checkpoint"])]
+    return list({(d["scene"], d["what"]): d for d in out}.values())
+
+
+def remark_text(p):
+    return f"{p['problem']} Suggested: {p['fix']}"
+
+
+def process_lines(ls):
+    """For CHANGES.md: what was left out or taken on trust in this build."""
+    look, trust = ls.process.get("whole_lesson_look"), ls.process.get("trusted_saved_judgements")
+    out = ["How this version was checked:"]
+    if look:
+        state = "done on this version" if look["done_on_this_version"] else f"LEFT OUT on this version ({look['why']})"
+        out.append(f"- Look at the whole lesson by the judge: {state}; looks at earlier versions that led to changes: {look['earlier_looks_that_led_to_changes']}.")
+    if trust:
+        out.append(f"- Saved judgements were trusted although the checks or the renderer had changed since (--trust-saved-judgements). Why: {trust['why']}. Scenes: {', '.join(trust['scenes'])}.")
+    if ls.process.get("remarks_on_earlier_versions"):
+        out.append(f"- {ls.process['remarks_on_earlier_versions']} small remarks from an earlier look are about scenes that have changed since. They may or may not be dealt with and are not counted below.")
+    if ls.process.get("pace_checks"):
+        out.append("- Drawing pace was checked (--pace-checks).")
+    return [*out, ""] if len(out) > 1 else []
 
 
 def rates(tl):
@@ -1950,10 +2194,14 @@ def write_changes(ls, facts, script, notes, edited, defects, weak=(), must=None)
         f = ls.root / "manual_changes.json"
         by_hand = jload(f).get(ls.state.name, []) if f.exists() else []
         lines += [f"Done by a person or agent outside the program: {len(by_hand)}.", *[f"- {x}" for x in by_hand], ""]
+        lines += process_lines(ls)
         lines += [f"Unresolved defects: {len(defects)}.", *[f"- {d['scene']} ({d['stage']}): {d['what']}" for d in defects], ""]
         lines += [f"Known weak points, left open: {len(weak)}.", *[f"- {d['scene']} ({d['stage']}): {d['what']}" for d in weak], ""]
         skipped = [(k, it) for k, items in (must or {}).items() for it in items if it["how"] == "skip"]
         lines += [f"Said but on purpose not shown: {len(skipped)}.", *[f"- {k}: {it['thing']}: {it['because']}" for k, it in skipped], ""]
+        said = ls.process.get("remarks_on_the_plan") or []
+        lines += [f"Remarks on the plan, made before anything was drawn and passed to the scene writer: {len(said)}. Nobody checked one by one whether the drawing follows them.",
+                  *[f"- {d['scene']}: {d['what']}" for d in said], ""]
     (ls.out / "CHANGES.md").write_text("\n".join(lines))
 
 
@@ -1961,14 +2209,12 @@ def report_defects(ls, defects, weak=()):
     """Put what is still wrong into gate_report.json; a lesson with a serious defect does not pass."""
     f = ls.out / "gate_report.json"
     rep = jload(f) if f.exists() else {"exports": []}
-    jdump(f, {**rep, "pass": bool(rep.get("pass")) and not defects, "unresolved_defects": defects, "weak_points": list(weak)})
+    jdump(f, {**rep, "pass": bool(rep.get("pass")) and not defects, "unresolved_defects": defects, "weak_points": list(weak), "how_checked": ls.process})
 
 
 def stage_final(ls, scenes, length, defects=(), allow=False, weak=()):
     """Refuses a lesson with unresolved serious defects unless told otherwise, then gate, web page and MP4."""
-    for f in [*ls.out.glob("lesson*.mp4"), *ls.out.glob("lesson*.html")]:  # an older result must not stand beside a report that is not about it
-        (ls.out / "stale").mkdir(exist_ok=True)
-        os.replace(f, ls.out / "stale" / f.name)
+    supersede(ls, "a new version is being built")
     if defects and not allow:
         (ls.out / "gate_report.json").unlink(missing_ok=True)
         report_defects(ls, list(defects), weak)
@@ -1993,16 +2239,52 @@ def stage_final(ls, scenes, length, defects=(), allow=False, weak=()):
     if is_draft(ls, scenes):
         mark_draft(ls)
     got = rates(tool(ls, "timeline", ls.run, ls.pack, "video"))
-    stats = {**({"DRAFT_VOICE": "rates, pace and timings are provisional until the real voice is recorded"} if is_draft(ls, scenes) else {}), "rates": rate_table(ls, got), "motion_fraction": got["motion_fraction"], "voice_speed": ls.speed, "loudness": loud, "seconds": rep["exports"][0]["seconds"]}
+    planned, draft, measured = rate_table(ls, got), is_draft(ls, scenes), measure(ls)
+    stats = {**({"DRAFT_VOICE": "rates, pace and timings are provisional until the real voice is recorded"} if draft else {}), "planned_rates": planned,
+             "planned_rates_are": "counted from the compiled timeline; the numbers to quote are those in measured.json, measured on the MP4 like the teacher's own videos",
+             "planned_motion_fraction": got["motion_fraction"], "voice_speed": ls.speed, "loudness": loud, "seconds": rep["exports"][0]["seconds"]}
     jdump(ls.out / "stats.json", stats)
-    off = [{"scene": "whole lesson", "stage": "measured style", "what": f"{k.replace('_', ' ')}: {v['rendered']}, the teacher's range is {v['teacher_range'][0]} to {v['teacher_range'][1]}"}
-           for k, v in stats["rates"].items() if not v["in_range"]]
+    off = out_of_range(measured, planned)
     report_defects(ls, list(defects), [*weak, *off])
-    if off and (ls.out / "CHANGES.md").exists():
+    if (ls.out / "CHANGES.md").exists():
         with open(ls.out / "CHANGES.md", "a") as f:
-            f.write("\nMeasured style out of the teacher's range in the finished video:\n" + "\n".join(f"- {d['what']}" for d in off) + "\n")
+            f.write(style_text(measured, off))
     ls.log(json.dumps(stats))
     return stats
+
+
+def measure(ls):
+    """The finished MP4 measured with the code that measured the teacher's videos: the rows of measured.json, or None if that did not work."""
+    film, link = next(iter(sorted(ls.out.glob("lesson*.mp4"))), None), ls.out / "lesson.mp4"
+    (ls.out / "measured.json").unlink(missing_ok=True)  # the last one was about another file
+    if not film:
+        return None
+    if film != link:
+        link.symlink_to(film.name)
+    try:
+        native = ["--python", "cpython-3.12-macos-aarch64-none"] if sys.platform == "darwin" else []
+        r = subprocess.run(["uv", "run", "--no-sync", *native, "remotion/scripts/measure_look.py", "--run", ls.run, "--pack", ls.out.name, "--teacher", ls.teacher],
+                           cwd=ROOT, capture_output=True, text=True, timeout=900)
+        if r.returncode == 0:
+            return jload(ls.out / "measured.json")["rows"]
+        ls.log(f"the MP4 could not be measured: {r.stderr.strip()[-300:]}")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        ls.log(f"the MP4 could not be measured: {e}")
+    finally:
+        if film != link:
+            link.unlink(missing_ok=True)
+    return None
+
+
+def out_of_range(measured, planned):
+    stage_ = "measured on the MP4" if measured else "planned, from the timeline"
+    return [{"scene": "whole lesson", "stage": stage_, "what": f"{k.replace('_', ' ')}: {v['rendered']}, the teacher's range is {v['teacher_range'][0]} to {v['teacher_range'][1]}"}
+            for k, v in (measured or planned).items() if v["in_range"] is False]
+
+
+def style_text(measured, off):
+    how = "measured on the MP4 (measured.json)" if measured else "PLANNED, counted from the timeline: the MP4 has not been measured"
+    return f"\nStyle numbers out of the teacher's range, {how}: {len(off)}.\n" + "".join(f"- {d['what']}\n" for d in off)
 
 
 def is_draft(ls, scenes):
@@ -2091,6 +2373,9 @@ def main():
     ap.add_argument("--reskin", help="after the lesson is made, render it again under this name on the --canvas palette (drawn looks only)")
     ap.add_argument("--canvas", type=Path, help="style pack whose canvas --reskin takes")
     ap.add_argument("--skip-look", action="store_true", help="leave out the paid look at the whole lesson; say so wherever the result is described")
+    ap.add_argument("--trust-saved-judgements", metavar="WHY", default="", help="reuse saved scenes although the checks or the renderer changed; the reason is written into the reports")
+    ap.add_argument("--pace-checks", action="store_true", help="hand-drawn looks: pen time per phrase and pen-down share per scene become serious checks")
+    ap.add_argument("--pace-report", action="store_true", help="only print how the finished lesson scores on the drawing pace; no model calls, builds nothing")
     ap.add_argument("--allow-defects", action="store_true", help="finish even if a serious defect is unresolved; it is still listed")
     args = ap.parse_args()
     if WRITER == JUDGE:
@@ -2100,17 +2385,27 @@ def main():
     if not 0.7 <= args.speed <= 1.2:
         ap.error("--speed must be from 0.7 to 1.2")
     ls = Lesson(args.run, args.name, args.teacher, args.title, args.look.resolve(), speed=args.speed)
+    if args.pace_report:
+        pace_report(ls)
+        return
+    ls.trust, ls.pace = args.trust_saved_judgements.strip(), args.pace_checks and bool(ls.hand)
+    if ls.pace:
+        ls.process["pace_checks"] = True
+    if args.reskin:
+        jdump(ls.state / "twins.json", [args.reskin])
     runmeta.start(ls.root, args, {"storyboard": WRITER, "judge": JUDGE})
     stop = STAGES.index(args.until)
     script = {**read_script(args.script), "path": str(args.script)}
     known = ls.root / "known_issues.json"
     notes = jload(known).get(args.name, []) if known.exists() else []
-    facts = stage(ls.state / "facts.json", digest(script["text"], script["facts"], script["model"], notes, FACTS_SYSTEM, WRITER, JUDGE), lambda: stage_facts(ls, script, notes))
-    write_changes(ls, facts, script, notes, None, [])
+    facts = stage(ls.state / "facts.json", digest(script["text"], script["facts"], script["model"], notes, FACTS_SYSTEM, WRITER, JUDGE), anew(ls, "the script or its fact check changed", lambda: stage_facts(ls, script, notes)))
+    rep = ls.out / "gate_report.json"
+    if not rep.exists() or "superseded" in jload(rep):
+        write_changes(ls, facts, script, notes, None, [])
     jdump(ls.root / "style_packs" / f"{ls.pack}.json", ls.look)
     if stop < 1:
         return
-    plan = stage(ls.state / "plan.json", digest(facts["text"], plan_system(ls, facts["text"]), QUIZ_SYSTEM, WRITER, JUDGE), lambda: stage_plan(ls, facts["text"]))
+    plan = stage(ls.state / "plan.json", digest(facts["text"], plan_system(ls, facts["text"]), QUIZ_SYSTEM, WRITER, JUDGE), anew(ls, "the plan is being made again", lambda: stage_plan(ls, facts["text"])))
     if stop < 2:
         return
     if stop < 4:
@@ -2121,12 +2416,13 @@ def main():
     if stop < 4:
         return
     pics, scenes, defects = make_lesson(ls, plan, not args.skip_look)
-    edited, weak = hand_edits(ls, plan, pics, scenes), weak_points(ls, plan)
+    edited, weak = hand_edits(ls, plan, pics, scenes), weak_points(ls, plan, scenes)
     must = jload(ls.state / "must.json")["result"]
     write_changes(ls, facts, script, notes, edited, defects, weak, must)
     stage_final(ls, scenes, args.length, defects, args.allow_defects, weak)
     if args.reskin and ls.drawn:
         alt, scenes = reskin(ls, args.reskin, args.canvas, pics, scenes)
+        alt.process = ls.process
         write_changes(alt, facts, script, notes, edited, defects, weak, must)
         stage_final(alt, scenes, args.length, defects, args.allow_defects, weak)
 

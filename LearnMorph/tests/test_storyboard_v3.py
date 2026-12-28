@@ -19,6 +19,16 @@ SCHEMA = {"type": "object", "properties": {
 PALETTE = [{"role": r, "hex": h} for r, h in (("ink", "#ffffff"), ("accent", "#eeeeee"), ("cool", "#0000ff"), ("warm", "#ff0000"), ("support", "#00ff00"), ("muted", "#888888"))]
 
 
+@pytest.fixture(autouse=True)
+def fixed_settings(monkeypatch):
+    """The module reads these from the environment when it is imported; a test must not depend on the shell it runs in."""
+    for k, v in {"WRITER": "claude-opus-5-6", "JUDGE": "claude-sonnet-5-6", "MAX_USD": 12.0, "MAX_TTS_USD": 2.0, "SMALL_OK": 1}.items():
+        monkeypatch.setattr(sb, k, v)
+    for k in ("LM_WRITER_MODEL", "LM_JUDGE_MODEL", "LM_WS8_MAX_USD", "LM_WS8_MAX_TTS_USD", "LM_WS8_SMALL_OK"):
+        monkeypatch.delenv(k, raising=False)  # for processes a test starts
+    monkeypatch.setattr(sb, "measure", lambda ls: None, raising=False)  # needs uv and a video
+
+
 @pytest.fixture
 def lesson(tmp_path, monkeypatch):
     return make_lesson_dir(tmp_path, monkeypatch, "drawn_live")
@@ -411,27 +421,222 @@ def test_number_said_and_not_written_in_time_is_serious_even_if_no_viewer_says_s
     assert sb.plain("Twenty doublings, 1,000") == "20 doublings 1000"
 
 
+def test_a_label_counts_only_while_it_can_be_read(lesson):
+    text = "It began in the harbour, long ago, in 1846."
+    say(lesson, "s1", text)  # 1846 is said at 3.8 s
+    item = {**MUST_ITEM, "words": "in 1846"}
+    has, bare = {"parts": {"p": {"label": "1846"}}}, {"parts": {"p": {}}}
+    sc = {"id": "s1", "narration": text, "props": {"states": []}}
+
+    def tl(*steps):
+        return timeline([], events=[{"action": "morph", "target": n, "frame": f} for f, n in steps], known={"has": has, "bare": bare, "gone": {"parts": {}}, "dim": {"parts": {"p": {"label": "1846", "opacity": 0.1}}}}, start_state="bare")
+    for end in ("bare", "gone", "dim"):
+        assert "was gone at 1.0 s" in sb.unwritten(lesson, sc, tl((0, "has"), (30, end)), [item])[0], end
+    assert sb.unwritten(lesson, sc, tl((0, "has"), (150, "gone")), [item]) == []
+    assert sb.unwritten(lesson, sc, tl((0, "has"), (30, "gone"), (150, "has")), [item]) == []  # back in time
+    assert "only at 8.0 s" in sb.unwritten(lesson, sc, tl((0, "has"), (30, "gone"), (240, "has")), [item])[0]
+    wiped = timeline([mark("t", 0, kind="text", text="1846", erase=60)])
+    assert "was gone at 2.0 s" in sb.unwritten(lesson, sc, wiped, [item])[0]
+
+
+def test_a_word_written_long_before_it_is_said_is_a_small_fault(lesson):
+    text = "It began in the harbour, long ago, in 1846."
+    say(lesson, "s1", text)
+    item, sc = {**MUST_ITEM, "words": "in 1846"}, {"id": "s1", "narration": text, "props": {}}
+
+    def early(start, **kw):
+        return sb.early_texts(lesson, sc, timeline([mark("t", start, kind="text", text="1846", **kw)]), [item])
+    assert "written at 0.3 s but first said at 3.8 s" in early(10)[0]
+    assert early(60) == [] and early(200) == [] and early(0, carried=True) == []  # within 2 s; late is another check; it stood there before
+    twice = {**sc, "narration": "In 1846 it began, and in 1846"}
+    say(lesson, "s1", twice["narration"])
+    assert sb.early_texts(lesson, twice, timeline([mark("t", 9, kind="text", text="1846")]), [{**item, "words": "and in 1846"}]) == []
+
+
+@pytest.mark.parametrize(("said", "written"), [
+    ("sixty-five years", "65 years"), ("Sixty five", "65"), ("two hundred and five", "205"), ("one hundred twenty", "120"), ("a million", "1,000,000"), ("2.5 million", "2,500,000"),
+    ("eight thousand two hundred", "8,200"), ("half", "0.5"), ("half", "½"), ("half a dozen", "6"), ("two dozen", "24"), ("a dozen", "12"), ("twice", "2"), ("that one", "that 1"),
+    ("between two hundred and five hundred", "between 200 and 500"), ("two, four", "2 4"), ("one, two and three", "1 2 and 3"), ("a dog", "a dog")])
+def test_spoken_numbers_match_written_ones(said, written):
+    assert sb.plain(said) == sb.plain(written)
+
+
+def test_only_a_bare_one_needs_no_place_on_screen():
+    def found(t):
+        return [w for _, _, w in sb.numbers_in(t)]
+    assert found("Sixty-five of them, twice, half a dozen, a million") == ["Sixty-five", "twice", "half a dozen", "a million"]
+    assert found("that one, and one hundred") == ["one hundred"]
+
+
+# ---- drawing pace, off unless asked for
+def test_pen_time_is_counted_per_phrase_and_per_scene(tmp_path, monkeypatch):
+    ls = make_lesson_dir(tmp_path, monkeypatch, "drawn_live", {"hand": {"px_per_s": 400}})
+    text = "First comes a line, then nothing at all."
+    say(ls, "s", text)
+    marks = [mark("a_1", 0, dur=60), mark("a_2", 60, dur=90), mark("b", 150, dur=30), mark("old", 0, dur=300, carried=True)]
+    tl = timeline(marks, 10, [{"action": "draw", "target": x, "frame": 0} for x in ("a_1", "a_2")] + [{"action": "draw", "target": "b", "frame": 75}])
+    got = sb.pace(ls, text, tl)
+    assert (got["marks"], got["pen_down_s"], got["share"], got["longest_rest_s"]) == (3, 6.0, 0.6, 4.0)
+    assert [(p["pen_s"], p["things"]) for p in got["phrases"]] == [(5.0, 1), (1.0, 1)]  # a_2 is drawn late but belongs to the first phrase
+    assert "5.0 s on the phrase" in sb.pace_issues(ls, got)[0] and "60% of the scene" in sb.pace_issues(ls, got)[1]
+    assert sb.pace_issues(ls, sb.pace(ls, text, timeline([mark("b", 0)], 10))) == []
+
+
+def test_pace_checks_are_off_unless_asked_for(lesson, monkeypatch):
+    say(lesson, "s1", NARRATION)
+    monkeypatch.setattr(sb, "unwritable", lambda t: [])
+    monkeypatch.setattr(sb, "tool", lambda *a: {"issues": [], "scenes": [{**timeline([mark("t", 0, dur=400)]), "id": "s1"}]})
+    monkeypatch.setattr(sb, "scene_checks", lambda *a: [])
+    monkeypatch.setattr(sb, "judge_scene", lambda *a: [])
+    monkeypatch.setattr(sb, "node", lambda ls, script, *a, **k: sb.jdump(lesson.root / a[3] / "gate_report.json", {"exports": [{"failures": []}]}))
+    sch = {"props": {"draw_board": SCHEMA}, "actions": {"draw_board": ["draw"]}}
+    s = {"id": "s1", "purpose": "p", "idea": "i", "narration": NARRATION, "continues": None, "want": (1, 1, 2)}
+
+    def pen():
+        return [w for w, i in sb.try_scene(lesson, sch, {}, [], s, json.dumps(RAW))[1] if "the pen" in i]
+    assert pen() == []
+    lesson.pace = True
+    assert pen() == [sb.SERIOUS, sb.SERIOUS]
+
+
 def test_changed_checks_check_saved_scenes_again(scenes, monkeypatch):
     scenes([[]])
-    monkeypatch.setattr(sb, "checks_version", lambda: "new")
+    monkeypatch.setattr(sb, "checks_version", lambda *a: "new")
     done, _, prompts = scenes([[(3, "small and known")]])
     assert prompts == [] and done[0]["raw"] == "raw1"
-    monkeypatch.setattr(sb, "checks_version", lambda: "newer")
+    monkeypatch.setattr(sb, "checks_version", lambda *a: "newer")
     _, defects, prompts = scenes([[(sb.SERIOUS, "1846 is never written")], []])
     assert len(prompts) == 1 and "1846 is never written" in prompts[0] and defects == []
 
 
+def test_saved_judgements_are_trusted_only_when_asked_and_the_reports_say_so(scenes, lesson, monkeypatch):
+    scenes([[]])
+    monkeypatch.setattr(sb, "checks_version", lambda *a: "newer")
+    lesson.trust = "only a font changed"
+    _, defects, prompts = scenes([])
+    assert prompts == [] and defects == []
+    assert lesson.process["trusted_saved_judgements"] == {"why": "only a font changed", "scenes": ["s1"]}
+    sb.report_defects(lesson, [])
+    assert json.loads((lesson.out / "gate_report.json").read_text())["how_checked"]["trusted_saved_judgements"]["why"] == "only a font changed"
+    assert "only a font changed. Scenes: s1" in changes(lesson, [])
+    lesson.trust = ""
+    scenes([[]])
+    assert "trusted_saved_judgements" not in lesson.process  # it did not become a fresh verdict in the meantime
+
+
+def changes(ls, weak):
+    sb.write_changes(ls, {"edits": [], "smoothed": [], "characters": []}, {"path": "x", "model": "m"}, [], [], [], weak)
+    return (ls.out / "CHANGES.md").read_text()
+
+
+def test_checks_version_follows_the_checks_and_the_renderer(tmp_path, monkeypatch):
+    for n in ("src/v3/a.tsx", "src/templates/b.tsx", "src/motion.ts", "scripts/lib.ts", "scripts/gate.ts"):
+        (tmp_path / n).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / n).write_text("x")
+    monkeypatch.setattr(sb, "REMOTION", tmp_path)
+    first = sb.checks_version()
+    assert first == sb.checks_version() != sb.checks_version(pace=True)
+    for n in ("src/v3/a.tsx", "src/motion.ts", "scripts/lib.ts"):
+        before = sb.checks_version()
+        (tmp_path / n).write_text("y")
+        assert sb.checks_version() != before, n
+    before = sb.checks_version()
+    monkeypatch.setattr(sb, "LATE_S", 9.0)
+    assert sb.checks_version() != before
+    used = sb.check_sources("try_scene", "rank", "TOOL_TS")
+    assert {"unwritten", "written_words", "shown_texts", "plain", "number_at", "scene_checks", "late_strokes", "early_texts", "judge_scene", "late_things", "cue_list", "JUDGE_SYSTEM", "gate_issues", "SERIOUS"} <= set(used)
+    source = sb.inspect.getsource
+    monkeypatch.setattr(sb.inspect, "getsource", lambda f: source(f).replace("LATE_S", "99") if f is sb.unwritten else source(f))
+    assert sb.check_sources("try_scene")["unwritten"] != used["unwritten"]
+
+
 def test_small_faults_left_open_are_told(scenes, lesson):
-    scenes([[(3, "too many things"), (1, "arrow is short")]] * 3)
-    sb.jdump(lesson.state / "last_look.json", [{"scene": "s1", "what": "cells differ", "serious": False}])
+    done, _, _ = scenes([[(3, "too many things"), (1, "arrow is short")]] * 3)
+    found = [{"scene": "s1", "what": "cells differ", "serious": False}, {"scene": "s1", "what": "wrong", "serious": True}]
+    sb.jdump(lesson.state / "last_look.json", {"at": sb.fingerprints(lesson, done), "found": found})
     plan = {"scenes": [{"id": "s1", "checkpoint": None}], "remarks": [{"scene": 1, "problem": "p", "fix": "f", "serious": False}]}
-    weak = sb.weak_points(lesson, plan)
-    assert [w["stage"] for w in weak] == ["remark on the plan, given to the scene writer", "measured style", "scenes", "whole lesson"]
+    weak = sb.weak_points(lesson, plan, done)
+    assert [w["stage"] for w in weak] == ["measured style", "scenes", "whole lesson"]
     facts = {"edits": [], "smoothed": [], "characters": []}
     sb.jdump(lesson.root / "manual_changes.json", {lesson.state.name: ["one more look"]})
     sb.write_changes(lesson, facts, {"path": "x", "model": "m"}, [], [], [], weak, {"s1": [{**MUST_ITEM, "how": "skip", "because": "said twice"}]})
     t = (lesson.out / "CHANGES.md").read_text()
-    assert all(x in t for x in ("too many things", "cells differ", "one more look", "said twice", "JSON only"))
+    assert all(x in t for x in ("too many things", "cells differ", "one more look", "said twice", "JSON only", "left open: 3.", "passed to the scene writer: 1.", "p Suggested: f"))
+
+
+def test_remarks_of_a_look_on_a_scene_that_changed_since_are_not_weak_points(scenes, lesson):
+    done, _, _ = scenes([[]])
+    plan = {"scenes": [{"id": "s1", "checkpoint": None}]}
+    found = [{"scene": "s1", "what": "cells differ", "serious": False}]
+    sb.jdump(lesson.state / "last_look.json", {"at": sb.fingerprints(lesson, done), "found": found})
+    assert len(sb.weak_points(lesson, plan, done)) == 1
+    assert sb.weak_points(lesson, plan, [{**done[0], "props": {"a": 1}}]) == [] and lesson.process["remarks_on_earlier_versions"] == 1
+    sb.jdump(lesson.state / "last_look.json", found)  # as saved before versions were kept
+    assert sb.weak_points(lesson, plan, done) == [] and "1 small remarks from an earlier look" in changes(lesson, [])
+    pic = lesson.root / "assets" / "img" / "k_cat.svg"
+    pic.parent.mkdir(parents=True, exist_ok=True)
+    pic.write_text("<svg/>")
+    quiz = [{"id": "c", "props": {"image": "k_cat"}}]
+    before = sb.fingerprints(lesson, quiz)
+    pic.write_text("<svg></svg>")
+    assert sb.fingerprints(lesson, quiz) != before
+
+
+def test_a_look_left_out_is_on_record(lesson, monkeypatch):
+    monkeypatch.setattr(sb, "stage_pictures", lambda *a: {})
+    monkeypatch.setattr(sb, "stage_scenes", lambda *a: ([], []))
+    monkeypatch.setattr(sb, "consistency", lambda *a: [])
+    sb.make_lesson(lesson, {"scenes": []}, look=False)
+    sb.report_defects(lesson, [])
+    assert json.loads((lesson.out / "gate_report.json").read_text())["how_checked"]["whole_lesson_look"]["done_on_this_version"] is False
+    assert "LEFT OUT on this version (--skip-look)" in changes(lesson, [])
+    sb.make_lesson(lesson, {"scenes": []})
+    assert "done on this version" in changes(lesson, []) and "LEFT OUT" not in changes(lesson, [])
+
+
+def finished(ls):
+    (ls.out / "lesson_DRAFT_VOICE.mp4").write_text("old")
+    (ls.out / "measured.json").write_text("{}")
+    sb.jdump(ls.out / "gate_report.json", {"pass": True})
+    (ls.out / "CHANGES.md").write_text("# Changes")
+
+
+def test_finished_files_are_retired_as_soon_as_a_scene_is_made_again(scenes, lesson, monkeypatch):
+    scenes([[]])
+    finished(lesson)
+    twin = sb.Lesson("r", "t2", "t1", "T", lesson.look_path)
+    finished(twin)
+    sb.jdump(lesson.state / "twins.json", ["t2"])
+    scenes([])
+    assert (lesson.out / "lesson_DRAFT_VOICE.mp4").exists()  # nothing changed, nothing retired
+    monkeypatch.setattr(sb, "checks_version", lambda *a: "newer")
+    with pytest.raises(StopIteration):  # the run dies during the check
+        scenes([])
+    for out in (lesson.out, twin.out):
+        rep = json.loads((out / "gate_report.json").read_text())
+        assert not list(out.glob("lesson*")) and not (out / "measured.json").exists() and (out / "stale" / "lesson_DRAFT_VOICE.mp4").exists()
+        assert rep["pass"] is False and "s1 is being checked again" in rep["superseded"]["why"]
+        assert (out / "CHANGES.md").read_text().startswith("**Superseded: s1")
+
+
+def test_a_refused_recording_retires_nothing(lesson, monkeypatch):
+    plan = {"scenes": [{"id": "s1", "narration": NARRATION}]}
+    monkeypatch.setattr(sb, "spec_of", lambda *a: {})
+    finished(lesson)
+
+    def refused(*a, **k):
+        raise RuntimeError("quota")
+    monkeypatch.setattr(sb, "node", refused)
+    with pytest.raises(RuntimeError, match="quota"):
+        sb.stage_tts(lesson, plan)
+    assert (lesson.out / "lesson_DRAFT_VOICE.mp4").exists()
+
+    def recorded(*a, **k):
+        say(lesson, "s1", NARRATION)
+        return type("R", (), {"stdout": "ok"})
+    monkeypatch.setattr(sb, "node", recorded)
+    sb.stage_tts(lesson, plan)
+    assert not (lesson.out / "lesson_DRAFT_VOICE.mp4").exists()
 
 
 def test_older_video_does_not_stay_beside_a_refusal(lesson):
@@ -578,6 +783,7 @@ def test_try_scene_stops_at_the_cheapest_fault(lesson, monkeypatch):
 
 
 def test_try_scene_adds_up_code_gate_and_viewer(lesson, monkeypatch):
+    say(lesson, "s1", NARRATION)
     monkeypatch.setattr(sb, "unwritable", lambda t: [])
     monkeypatch.setattr(sb, "tool", lambda *a: {"issues": [], "scenes": [timeline([mark("t", 0)])]})
     monkeypatch.setattr(sb, "scene_checks", lambda *a: ["rate"])
@@ -695,7 +901,13 @@ def test_allowed_defects_are_still_on_record_and_a_failed_gate_still_stops(lesso
     rep = json.loads((lesson.out / "gate_report.json").read_text())
     assert rep["pass"] is False and rep["unresolved_defects"] == [DEFECT]
     assert "new elements per min" in rep["weak_points"][0]["what"]
-    assert not stats["rates"]["new_elements_per_min"]["in_range"] and stats["rates"]["wpm"]["in_range"]
+    assert not stats["planned_rates"]["new_elements_per_min"]["in_range"] and stats["planned_rates"]["wpm"]["in_range"]
+    assert rep["weak_points"][0]["stage"].startswith("planned")
+    (lesson.out / "CHANGES.md").write_text("")
+    monkeypatch.setattr(sb, "measure", lambda ls: {"new_elements_per_min": {"rendered": 8.1, "teacher_range": [2, 8], "in_range": False}})
+    sb.stage_final(lesson, [], "1-20")
+    t = (lesson.out / "CHANGES.md").read_text()
+    assert "measured on the MP4 (measured.json): 1." in t and "8.1" in t and "9" not in t  # one set of numbers
     monkeypatch.setattr(sb, "node", node(False))
     with pytest.raises(SystemExit, match="gate fails"):
         sb.stage_final(lesson, [], "1-20")
