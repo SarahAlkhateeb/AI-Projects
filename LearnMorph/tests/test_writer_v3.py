@@ -279,3 +279,19 @@ def test_no_plan_ablation_hides_content_but_keeps_the_beats():
     full, bare = w.build_user("T", plan(), 0, ""), w.build_user("T", plan(), 0, "", content=False)
     assert "goal0" in full and "F1" in full
     assert "goal0" not in bare and "F1" not in bare and "[hook]" in bare
+
+
+def test_e3_has_stronger_sentence_length_control_and_no_plan(lesson, monkeypatch, tmp_path):
+    e2, e3 = w.target_block(REAL, "E2"), w.target_block(REAL, "E3")
+    assert "between 17 and 23" in e3 and "between 17 and 23" not in e2
+    text = " ".join([" ".join(["w"] * 21 + ["end."])] * 20)  # 22 words a sentence, 10% over the target of 20
+    real = {**REAL, "questions": 0, "numbers": {**REAL["numbers"], "digits": 0}}
+    assert w.off_target(text, real) == 0
+    assert w.off_target(text, real, w.LENGTH_TOLERANCE["E3"]) == pytest.approx(0.05)
+    sent = []
+    good = lesson["text"]
+    monkeypatch.setattr(w, "ask", lambda s, u, *a, **k: sent.append(u) or good)
+    monkeypatch.setattr(w, "make_plan", lambda *a, **k: {**plan(), "facts": ["SECRETFACT"]})
+    monkeypatch.setattr(w, "Reranker", lambda t: type("R", (), {"rank": lambda self, x: (list(range(len(x))), x)})())
+    run_main(monkeypatch, tmp_path, arm="E3")
+    assert sent and all("SECRETFACT" not in u and "goal0" not in u and "[hook]" in u for u in sent)

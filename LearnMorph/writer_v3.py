@@ -14,6 +14,7 @@ Every arm shares one code path and one lesson plan per teacher and topic. They d
           lesson near those three figures go first
   E2      E with the number target added and the same ordering of candidates as C2
   E2-noplan  E2 without the content plan: beat labels only, no goals, examples or facts
+  E3      E2-noplan with stronger sentence-length control, in the prompt and in the ordering of candidates
 
 Stages: segment train videos -> move grammar (every number computed in code) -> plan -> passages.
 The corpus is read only through tools/corpus/load.py, TRAIN split only (plus distractor educators for the
@@ -50,7 +51,9 @@ SONNET, OPUS = "claude-sonnet-5-6", "claude-opus-5-6"
 PRICES = {SONNET: (2.0, 10.0, 2.5, 0.10), OPUS: (4.0, 20.0, 5.0, 0.20)}
 MAX_USD = float(os.getenv("LM_WS6_MAX_USD", "13"))  # writer only; the scoring controls are paid separately
 N_PASSAGES, PASSAGE_WORDS = 3, 400
-RERANKED = ("C", "D", "E", "C2", "E2", "E2-noplan")
+RERANKED = ("C", "D", "E", "C2", "E2", "E2-noplan", "E3")
+NO_PLAN = ("E2-noplan", "E3")
+LENGTH_TOLERANCE = {"E3": 0.05}  # off_target band for sentence length; 15% for the other arms
 CONTEXT_WORDS, MAX_LIFT = 3000, 10
 # Train videos close enough to a topic to leak content: never shown to the writer for that topic.
 TOO_CLOSE = {"vaccine": ("Virus", "Bacteria"), "becomes law": ("Electoral",),
@@ -60,7 +63,9 @@ TOO_CLOSE = {"vaccine": ("Virus", "Bacteria"), "becomes law": ("Electoral",),
 AREAS = {"misleading chart": ("statistics", "probability"), "vaccine": ("biology",), "bridges": ("physics",),
          "becomes law": ("civics",), "leap years": ("astronomy",), "central limit": ("statistics", "probability"),
          "supernova": ("astronomy",), "noise-cancel": ("physics", "signal processing"), "roman empire": ("history",),
-         "tides": ("physics", "astronomy"), "traffic": ("physics", "differential equations"), "dream": ("biology",)}
+         "tides": ("physics", "astronomy"), "traffic": ("physics", "differential equations"), "dream": ("biology",),
+         # no manifest topic covers these subjects
+         "build mountains": (), "languages die": (), "old painting": (), "procrastinate": (), "bus routes": ()}
 MARKS = ("--", ":", ";", "(", '"', "!")  # what a writer may add that a transcript may or may not have
 CHANNEL = re.compile(r"three blue one brown|3\s?blue\s?1\s?brown|patreon|subscribe|sponsor|\bstore\b", re.I)
 _lock = threading.Lock()
@@ -440,11 +445,11 @@ def number_block(real):
             f"{n['large_in_digits']:.0%} are in digits. Percentages are written with {n['percent']}.")
 
 
-def off_target(text, real):
-    """How far a text lies outside the bands around the teacher's figures (15% for sentence length, 30% for the
+def off_target(text, real, length_tol=0.15):
+    """How far a text lies outside the bands around the teacher's figures (by default 15% for sentence length, 30% for the
     question and number rates), summed. 0 = inside all three."""
     s = surface(text)
-    pairs = ((s["mean"], real["mean"], 0.15), (s["questions"], real["questions"], 0.3),
+    pairs = ((s["mean"], real["mean"], length_tol), (s["questions"], real["questions"], 0.3),
              (number_style([text])["digits"], real["numbers"]["digits"], 0.3))
     return sum(max(0, (abs(x / t - 1) if t else x) - tol) for x, t, tol in pairs)
 
@@ -457,6 +462,11 @@ def target_block(real, arm="E"):
                 f"{real['mean']:.0f} words (one in ten under {real['spread'][0]}, half under {real['spread'][1]}, one in "
                 f"ten over {real['spread'][2]}), and the long ones chain clause to clause; {q:.0f} question(s) in the "
                 f"whole passage.{number_block(real)}")
+    if arm == "E3":
+        lo, hi = real["mean"] * 0.85, real["mean"] * 1.15
+        return target_block(real, "E2") + (
+            f" The average sentence length of the passage has to come out between {lo:.0f} and {hi:.0f} words, so at least "
+            f"half of the sentences are under {real['spread'][1]} words and stand between the long ones.")
     n = {k: real[k] * PASSAGE_WORDS / 1000 for k in ("questions", "fillers", "doubled words")}
     return (f"\n\nCounted in this speaker's real transcripts, and wanted in this passage: sentences average "
             f"{real['mean']:.0f} words (one in ten under {real['spread'][0]}, half under {real['spread'][1]}, one in ten "
@@ -492,7 +502,7 @@ def write_passage(system, user, model, sources, n, reranker, real=None, arm="E",
         texts = [caption_marks(t, real["marks"]) for t in texts] if real and arm != "C2" else texts
         order, scores = reranker.rank(texts)
         if real and arm != "E":
-            order.sort(key=lambda i: round(off_target(f"{so_far}\n\n{texts[i]}", real), 3))
+            order.sort(key=lambda i: round(off_target(f"{so_far}\n\n{texts[i]}", real, LENGTH_TOLERANCE.get(arm, 0.15)), 3))
         elif real:
             order.sort(key=lambda i: abs(surface(texts[i])["mean"] / real["mean"] - 1) > 0.2)  # stable
     else:
@@ -545,12 +555,12 @@ def write_lesson(teacher, topic, arm, out, c_model=SONNET, n_cand=4, reranker=No
     ctx, pairs, plan = context(teacher, topic, arm), contrast_pairs(teacher, topic), make_plan(teacher, topic)
     system, passages = build_system(ctx, pairs), []
     real = ({**surface(" ".join(sources)), "marks": used_marks(sources), "numbers": number_style(sources)}
-            if arm in ("E", "C2", "E2", "E2-noplan") else None)
+            if arm in ("E", "C2", "E2", *NO_PLAN) else None)
     openings = [o for b in move_grammar(teacher)["beats"].values() for o in b.get("verbatim_openings", [])]
     near = near_openings(teacher, topic, [*openings, *(a for a, _ in pairs), *(t for _, t in ctx)])
     for k, p in enumerate(plan["passages"]):
         so_far = "\n\n".join(x["text"] for x in passages)
-        user = build_user(topic, plan, k, so_far, arm != "E2-noplan") + (target_block(real, arm) if real else "")
+        user = build_user(topic, plan, k, so_far, arm not in NO_PLAN) + (target_block(real, arm) if real else "")
         text, info = write_passage(system, user, model, sources, n, reranker, real, arm, so_far)
         passages.append({"i": k + 1, "beats": p["beats"], "text": text, **info})
     issues = [{"passage": p["i"], "problem": b} for p in passages for b in p["issues"][p["picked"]]]
