@@ -23,13 +23,13 @@ def load_mask_names(teachers_dir=TEACHERS_DIR):
 NAMES = load_mask_names()
 FILLERS = r"\b(um+|uh+|you know|kind of|sort of|i mean)\b"
 HEDGES = r"\b(maybe|probably|roughly|i think|in a sense|pretty much|essentially|basically|let'?s say)\b"
-RESTARTS = r"--|—|\s–\s|\b(\w+) \1\b|\b(actually|or rather|well, actually|sorry)\b"
+RESTARTS = r"--|—|\s–\s|\b(\w+) \1\b|\b(actually|or rather|well, actually|sorry)\b"  # noqa: RUF001 - en dash is matched on purpose
 STARTERS = ["so", "now", "and", "okay", "but", "well"]
 JOINERS = {"comma_joined_clauses": r", (and|but|so|which)\b", "and_total": r"\band\b"}
 # Countable habits and structural devices. All are capped by the habit budget (rate per 1,000 words).
 DEVICES = {
     "rhetorical_question": r"\?",
-    "dash_self_interruption": r"--|—|\s–\s",
+    "dash_self_interruption": r"--|—|\s–\s",  # noqa: RUF001 - en dash is matched on purpose
     "colour_or_pen_talk": r"\b(colou?r|marker|pen)\b",
     "let_me": r"\blet me\b",
     "lets_say": r"\blet'?s say\b",
@@ -52,7 +52,7 @@ PLAN_TIDY = (r"\b(recap\w*|summar\w*|preview\w*|coming up|up next|takeaway\w*|ch
 
 
 def norm(t):
-    t = t.replace("’", "'").replace("‘", "'")
+    t = t.replace("’", "'").replace("‘", "'")  # noqa: RUF001 - curly quotes are matched on purpose
     t = re.sub(r"^#+\s*", "", t, flags=re.M)
     return re.sub(r"\s+", " ", NAMES.sub("[name]", re.sub(r"[*_`]", "", t))).strip()
 
@@ -93,13 +93,16 @@ def speech_traits(text):
     t = norm(text)
     low, n = t.lower(), max(len(t.split()), 1)
     lens = sorted(len(s.split()) for s in sentences(t)) or [0]
-    q = lambda f: lens[min(len(lens) - 1, int(f * len(lens)))]
+
+    def q(f):
+        return lens[min(len(lens) - 1, int(f * len(lens)))]
+
     starts = [s.split()[0].lower().strip(",.") for s in sentences(t) if s.split()]
     return {
         "sentence_len_mean": round(sum(lens) / len(lens), 1),
         "sentence_len_p10_p50_p90": [q(.1), q(.5), q(.9)],
-        "share_sentences_under_8_words": round(sum(l < 8 for l in lens) / len(lens), 2),
-        "share_sentences_over_30_words": round(sum(l > 30 for l in lens) / len(lens), 2),
+        "share_sentences_under_8_words": round(sum(n_words < 8 for n_words in lens) / len(lens), 2),
+        "share_sentences_over_30_words": round(sum(n_words > 30 for n_words in lens) / len(lens), 2),
         "fillers_per_100w": round(100 * len(re.findall(FILLERS, low)) / n, 2),
         "hedges_per_100w": round(100 * len(re.findall(HEDGES, low)) / n, 2),
         "restarts_self_corrections_per_100w": round(100 * len(re.findall(RESTARTS, low)) / n, 2),
@@ -142,7 +145,8 @@ def trait_distance(gen, real):
 
 
 if __name__ == "__main__":  # python style_traits.py transcript.txt [...]: print traits for each file
-    import json, sys
+    import json
+    import sys
     for p in sys.argv[1:]:
         t = Path(p).read_text()
         print(p, json.dumps({**speech_traits(t), **per_k(t)}))

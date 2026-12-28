@@ -13,10 +13,18 @@ Engines:
 API shapes checked on 2026-11-10 against github.com/resemble-ai/chatterbox README and
 ai.google.dev/gemini-api/docs/generate-content/speech-generation. Nothing here was run before delivery.
 """
-import base64, json, os, re, shutil, traceback, urllib.error, urllib.request
+import base64
+import json
+import os
+import re
+import shutil
+import traceback
+import urllib.error
+import urllib.request
 from pathlib import Path
 
-OUT = Path("runs/voice_trial"); OUT.mkdir(parents=True, exist_ok=True)
+OUT = Path("runs/voice_trial")
+OUT.mkdir(parents=True, exist_ok=True)
 sb = json.loads(Path("runs/demo2/storyboards/3b1b.json").read_text())
 beat = sb["beats"][0]
 TEXT = re.sub(r"\s+", " ", beat.get("narration") or " ".join(s["phrase"] for s in beat["shots"])).strip()
@@ -27,10 +35,13 @@ results = {}
 
 def attempt(name, fn):
     try:
-        fn(); results[name] = "ok"; print(f"[ok]     {name}")
+        fn()
+        results[name] = "ok"
+        print(f"[ok]     {name}")
     except Exception as e:  # report and carry on with the other engines
         results[name] = f"FAILED: {type(e).__name__}: {str(e)[:300]}"
-        print(f"[failed] {name}: {results[name]}"); traceback.print_exc()
+        print(f"[failed] {name}: {results[name]}")
+        traceback.print_exc()
 
 
 def kokoro_copy():
@@ -67,7 +78,8 @@ def chatterbox_model():
 
 
 def chatterbox(tag, exaggeration, cfg_weight):
-    import torch, torchaudio as ta
+    import torch
+    import torchaudio as ta
     m = chatterbox_model()
     parts = []
     for s in SENTENCES:
@@ -91,7 +103,7 @@ def gemini(tag, voice, style):
         with urllib.request.urlopen(req, timeout=180) as r:
             data = json.load(r)
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"HTTP {e.code}: {e.read().decode(errors='replace')[:300]}")
+        raise RuntimeError(f"HTTP {e.code}: {e.read().decode(errors='replace')[:300]}") from e
     part = data["candidates"][0]["content"]["parts"][0]
     (OUT / f"{tag}.wav").write_bytes(base64.b64decode(part["inlineData"]["data"]))
 
@@ -107,4 +119,5 @@ attempt("5 gemini sketching", lambda: gemini(
     "Friendly and conversational, slightly improvised, like talking while sketching on a whiteboard. Relaxed pace."))
 
 (OUT / "results.json").write_text(json.dumps(results, indent=2))
-print("\nSummary:"); [print(f"  {k}: {v}") for k, v in results.items()]
+print("\nSummary:")
+[print(f"  {k}: {v}") for k, v in results.items()]

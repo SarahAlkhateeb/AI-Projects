@@ -16,8 +16,16 @@ Usage
   --data holds one folder per teacher with *.txt transcripts. Scripts may be .md or *_beats.json.
   Every response is cached (--cache, default ./eval_cache), so reruns are free. LM_JUDGE_PROVIDER picks the judge.
 """
-import argparse, hashlib, json, math, os, random, re, sys
+import argparse
+import hashlib
+import json
+import math
+import os
+import random
+import re
+import sys
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # repo root: learnmorph.py, style_traits.py
@@ -77,7 +85,8 @@ def chunks(text, n):
     for s in sentences(text):
         cur.append(s)
         if sum(len(x.split()) for x in cur) >= n:
-            out.append(" ".join(cur)); cur = []
+            out.append(" ".join(cur))
+            cur = []
     return out
 
 def window(text, n, rng):
@@ -85,7 +94,8 @@ def window(text, n, rng):
     starts = [i for i in range(len(ss)) if sum(len(x.split()) for x in ss[i:]) >= n] or [0]
     i, out = rng.choice(starts), []
     while i < len(ss) and sum(len(x.split()) for x in out) < n:
-        out.append(ss[i]); i += 1
+        out.append(ss[i])
+        i += 1
     return " ".join(out)
 
 PUNCT_SYS = ("Add sentence punctuation and capitalisation to this auto-caption transcript. Do not add, remove or "
@@ -126,7 +136,7 @@ ATTR_SYS = ("You are an expert in authorship and teaching-style attribution. Jud
             "Ignore subject matter: the anonymous text may be on a topic neither teacher covered.")
 
 def attribution_trial(pool, teachers, anon, rng, exclude_src=None):
-    labels = dict(zip(["X", "Y"], rng.sample(teachers, 2)))
+    labels = dict(zip(["X", "Y"], rng.sample(teachers, 2), strict=False))
     blocks = []
     for lab, t in labels.items():
         ex = rng.sample([c for c in pool[t] if c[0] != exclude_src], 3)
@@ -208,7 +218,7 @@ def segment(text, label):
 def dist(seqs, bigram=False):
     c = Counter()
     for s in seqs:
-        c.update(zip(s, s[1:]) if bigram else s)
+        c.update(pairwise(s) if bigram else s)
     n = sum(c.values()) or 1
     return {k: v / n for k, v in c.items()}
 
@@ -217,8 +227,12 @@ def cosine(p, q):
     return dot / (math.sqrt(sum(v * v for v in p.values())) * math.sqrt(sum(v * v for v in q.values())) or 1)
 
 def jsd(p, q):
-    keys = set(p) | set(q); m = {k: (p.get(k, 0) + q.get(k, 0)) / 2 for k in keys}
-    kl = lambda a: sum(a[k] * math.log2(a[k] / m[k]) for k in keys if a.get(k, 0) > 0)
+    keys = set(p) | set(q)
+    m = {k: (p.get(k, 0) + q.get(k, 0)) / 2 for k in keys}
+
+    def kl(a):
+        return sum(a[k] * math.log2(a[k] / m[k]) for k in keys if a.get(k, 0) > 0)
+
     return (kl(p) + kl(q)) / 2
 
 def run_structure(texts, real, teachers):
@@ -326,7 +340,8 @@ def main():
             try:
                 res[key] = fn()
             except Exception as e:  # report, never estimate
-                errors[key] = repr(e); print(f"[{key}] FAILED: {e!r}")
+                errors[key] = repr(e)
+                print(f"[{key}] FAILED: {e!r}")
     res["errors"], res["calls"] = errors, dict(calls)
     Path(a.out).write_text(json.dumps(res, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k != "traits"}, indent=1))

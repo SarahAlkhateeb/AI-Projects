@@ -76,7 +76,8 @@ def pick_stock(teacher, avatar_id, voice_id):
 
 
 def avatar_clips(run, teacher, beats, avatar_id, voice_id, bg):
-    d = run / "video" / f"{teacher}_avatar"; d.mkdir(parents=True, exist_ok=True)
+    d = run / "video" / f"{teacher}_avatar"
+    d.mkdir(parents=True, exist_ok=True)
     ids_f = d / "video_ids.json"
     ids = json.loads(ids_f.read_text()) if ids_f.exists() else {}
     for b in beats:  # submit everything first, poll after: HeyGen renders in parallel
@@ -102,7 +103,8 @@ def avatar_clips(run, teacher, beats, avatar_id, voice_id, bg):
             if st["status"] == "completed":
                 urllib.request.urlretrieve(st["video_url"], mp4)  # URL expires in 7 days; we keep the file
             elif st["status"] == "failed":
-                ids.pop(k); ids_f.write_text(json.dumps(ids, indent=2))
+                ids.pop(k)
+                ids_f.write_text(json.dumps(ids, indent=2))
                 raise RuntimeError(f"HeyGen beat {k} failed: {st.get('error')}")
             elif time.time() > deadline:
                 raise TimeoutError(f"HeyGen beat {k} still {st['status']} after 30 min; rerun to resume")
@@ -130,7 +132,9 @@ def render_base(run, teacher, sb, theme):
         log(run, f"[avatar:{teacher}] base render → {base}")
     t, spans = 0, []  # beat spans in seconds, from frame counts exactly as Root.tsx computes them
     for b in sb["beats"]:
-        n = round(b["duration_s"] * FPS); spans.append((t / FPS, (t + n) / FPS)); t += n
+        n = round(b["duration_s"] * FPS)
+        spans.append((t / FPS, (t + n) / FPS))
+        t += n
     return base, spans
 
 
@@ -139,13 +143,14 @@ def composite(base, beats, spans, lay, out):
     x, y = (e.format(m=lay["margin"]) for e in CORNERS[lay["corner"]])
     ins = " ".join(f'-i "{b["avatar_clip"]}"' for b in beats)
     f, prev = [], "0:v"
-    for k, (b, (a, z)) in enumerate(zip(beats, spans), start=1):
+    for k, (_b, (a, z)) in enumerate(zip(beats, spans, strict=False), start=1):
         f.append(f"[{k}:v]crop=ih:ih,scale={w}:{w},setpts=PTS-STARTPTS+{a:.3f}/TB[p{k}]")
         f.append(f"[{prev}][p{k}]overlay=x={x}:y={y}:eof_action=pass:enable='between(t,{a:.3f},{z:.3f})'[o{k}]")
         f.append(f"[{k}:a]atrim=0:{z - a:.3f},apad=whole_dur={z - a:.3f}[a{k}]")
         prev = f"o{k}"
     f.append("".join(f"[a{k}]" for k in range(1, len(beats) + 1)) + f"concat=n={len(beats)}:v=0:a=1[aout]")
-    graph = out.with_suffix(".filter.txt"); graph.write_text(";\n".join(f))
+    graph = out.with_suffix(".filter.txt")
+    graph.write_text(";\n".join(f))
     # Remotion audio is muted by not mapping 0:a; only the avatar's voice is kept.
     sh(f'ffmpeg -y -i "{base}" {ins} -filter_complex_script "{graph}" -map "[{prev}]" -map "[aout]" '
        f'-c:v libx264 -pix_fmt yuv420p -crf 20 -c:a aac -b:a 160k -t {spans[-1][1]:.3f} "{out}"')
@@ -156,7 +161,8 @@ def stage_avatar(run, teacher, sb, theme, avatar_id, voice_id, max_rounds):
     beats = avatar_clips(run, teacher, sb["beats"], avatar_id, voice_id, theme["palette"]["bg"])
     base, spans = render_base(run, teacher, sb, theme)
     out = run / "video" / f"{teacher}_avatar.mp4"
-    frames_dir = run / "video" / f"{teacher}_avatar_frames"; frames_dir.mkdir(exist_ok=True)
+    frames_dir = run / "video" / f"{teacher}_avatar_frames"
+    frames_dir.mkdir(exist_ok=True)
     state = {"rnd": 0, "last": None}
 
     def produce(fb):
@@ -171,10 +177,11 @@ def stage_avatar(run, teacher, sb, theme, avatar_id, voice_id, max_rounds):
                 "margin": int(min(max(new["margin"], 16), 80))}
 
     def evaluate(lay):
-        state["rnd"] += 1; state["last"] = lay
+        state["rnd"] += 1
+        state["last"] = lay
         composite(base, beats, spans, lay, out)
         checks = []
-        for b, (a, z) in zip(beats, spans):
+        for b, (a, z) in zip(beats, spans, strict=False):
             fp = frames_dir / f"beat_{b['i']}.jpg"
             sh(f'ffmpeg -y -ss {(a + z) / 2:.2f} -i "{out}" -frames:v 1 -vf scale=800:-1 "{fp}"')
             ev = llm_json(

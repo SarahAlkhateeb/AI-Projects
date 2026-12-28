@@ -20,6 +20,7 @@ import argparse
 import json
 import os
 import subprocess
+from itertools import pairwise
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -60,7 +61,8 @@ def tts(text, wav, voice, speed):
                 headers={"xi-api-key": key, "Content-Type": "application/json"})
             mp3 = wav.with_suffix(".src.mp3")
             mp3.write_bytes(urllib.request.urlopen(req, timeout=120).read())
-            sh(f'ffmpeg -y -loglevel error -i "{mp3}" -ar 24000 -ac 1 "{wav}"'); mp3.unlink()
+            sh(f'ffmpeg -y -loglevel error -i "{mp3}" -ar 24000 -ac 1 "{wav}"')
+            mp3.unlink()
             return "elevenlabs"
         except Exception as e:
             print(f"  elevenlabs failed ({str(e)[:80]}); trying kokoro-onnx")
@@ -75,7 +77,8 @@ def tts(text, wav, voice, speed):
         return "kokoro-onnx"
     aiff = wav.with_suffix(".aiff")
     sh(f'say -v "{voice or "Daniel"}" -r {int(150 * speed)} -o "{aiff}" "{text.replace(chr(34), chr(39))}"')
-    sh(f'ffmpeg -y -loglevel error -i "{aiff}" -ar 24000 -ac 1 "{wav}"'); aiff.unlink()
+    sh(f'ffmpeg -y -loglevel error -i "{aiff}" -ar 24000 -ac 1 "{wav}"')
+    aiff.unlink()
     return "say"
 
 
@@ -88,7 +91,8 @@ def tts_chatterbox(text, wav, exaggeration=0.5, cfg_weight=0.5):
     # cfg_weight=) -> torch tensor, .sr. Install separately: pip install chatterbox-tts. Voice cloning optional
     # via audio_prompt_path.
     global _cb
-    import torch, torchaudio as ta
+    import torch
+    import torchaudio as ta
     from chatterbox.tts import ChatterboxTTS
     if _cb is None:
         _cb = ChatterboxTTS.from_pretrained(device="cuda" if torch.cuda.is_available() else "cpu")
@@ -116,7 +120,8 @@ def group_sentences(shots):
     for k, s in enumerate(shots):
         cur.append(k)
         if s["phrase"].rstrip().endswith((".", "?", "!")):
-            groups.append(cur); cur = []
+            groups.append(cur)
+            cur = []
     return groups + ([cur] if cur else [])
 
 
@@ -154,7 +159,7 @@ def render_beat(b, work, audio_dir, mp3, mode, voice, speed):
     sh(f'ffmpeg -y -loglevel error -f concat -safe 0 -i "{lst}" -q:a 2 "{mp3}"')
     # checks: contiguous, and times sum to the actual audio length
     assert shots[0]["start_s"] == 0
-    for x, y in zip(shots, shots[1:]):
+    for x, y in pairwise(shots):
         assert x["end_s"] == y["start_s"], (b["i"], x["end_s"], y["start_s"])
     real = dur(mp3)
     # mp3 encoding adds ~50 ms of encoder padding; the file length is the truth, so snap the beat end to it.
@@ -184,7 +189,8 @@ def main():
 
     if a.only_beat is not None:
         b = next(x for x in sb["beats"] if x["i"] == a.only_beat)
-        out = Path(a.audio_out); out.parent.mkdir(parents=True, exist_ok=True)
+        out = Path(a.audio_out)
+        out.parent.mkdir(parents=True, exist_ok=True)
         render_beat(b, work, audio_dir, out, a.mode, a.voice, BEAT_SPEED.get(b["beat"], 0.97))
         print(f"wrote {out} ({b['duration_s']}s, {a.mode})")
         return

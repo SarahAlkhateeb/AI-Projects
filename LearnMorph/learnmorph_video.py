@@ -83,11 +83,12 @@ def llm(system, user, model=WRITER, temperature=0.5, images=None, max_tokens=800
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:400]
             if e.code == 400 and "temperature" in msg and "temperature" in payload:
-                del payload["temperature"]; continue
+                del payload["temperature"]
+                continue
             if e.code in (400, 401, 403, 404):
-                raise RuntimeError(f"API {e.code}: {msg}")
+                raise RuntimeError(f"API {e.code}: {msg}") from e
             if attempt == 3:
-                raise RuntimeError(f"API {e.code} after retries: {msg}")
+                raise RuntimeError(f"API {e.code} after retries: {msg}") from e
             time.sleep(3 * 2 ** attempt)
         except (urllib.error.URLError, TimeoutError):
             if attempt == 3:
@@ -171,7 +172,8 @@ def log(run, msg):
 
 def loop(run, name, produce, evaluate, max_rounds, out_path):
     if out_path.exists():
-        log(run, f"[{name}] cached"); return json.loads(out_path.read_text())
+        log(run, f"[{name}] cached")
+        return json.loads(out_path.read_text())
     fb, best, best_s = None, None, -1
     for r in range(1, max_rounds + 1):
         out = produce(fb)
@@ -181,11 +183,13 @@ def loop(run, name, produce, evaluate, max_rounds, out_path):
             best, best_s = out, ev["score"]
         if ev["pass"]:
             out_path.parent.mkdir(parents=True, exist_ok=True)
-            out_path.write_text(json.dumps(out, indent=2)); return out
+            out_path.write_text(json.dumps(out, indent=2))
+            return out
         fb = ev["feedback"]
     log(run, f"[{name}] gate failed; keeping best {best_s:.2f}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(best, indent=2)); return best
+    out_path.write_text(json.dumps(best, indent=2))
+    return best
 
 
 # ---------------------------------------------------------------- V1: visual profile
@@ -224,7 +228,8 @@ def stage_visual_profile(run, teacher, source, max_rounds):
                       "and a named camera move count as specific.",
                       f"{json.dumps(prof)}\nScore 1-5: specificity; consistency; usability. "
                       'Return {"scores":{...},"feedback":"..."}', model=JUDGE, temperature=0)
-        s = ev["scores"]; avg = sum(s.values()) / len(s)
+        s = ev["scores"]
+        avg = sum(s.values()) / len(s)
         return {"score": avg, "pass": avg >= 3.7, "feedback": ev["feedback"]}
 
     prof = loop(run, f"visual:{teacher}", produce, evaluate, max_rounds, out)
@@ -267,7 +272,8 @@ def stage_storyboard(run, teacher, beats, visual, max_rounds):
             joined = re.sub(r"\s+", " ", " ".join(s["phrase"] for s in b["shots"])).strip().lower()
             orig = re.sub(r"\s+", " ", b["narration"]).strip().lower()
             # token-level comparison, forgiving about punctuation
-            tj = re.findall(r"[a-z0-9']+", joined); to = re.findall(r"[a-z0-9']+", orig)
+            tj = re.findall(r"[a-z0-9']+", joined)
+            to = re.findall(r"[a-z0-9']+", orig)
             if tj != to:
                 problems.append(f"beat {b['i']}: phrases are not the narration verbatim")
             for s in b["shots"]:
@@ -280,7 +286,8 @@ def stage_storyboard(run, teacher, beats, visual, max_rounds):
                       "Scene continuity kept? On-screen text short and not a transcript?",
                       f"Storyboard:\n{json.dumps(sb)[:60000]}\nScore 1-5: phrase_match, continuity, text_discipline. "
                       'Return {"scores":{...},"feedback":"per-beat issues, concrete"}', model=JUDGE, temperature=0)
-        s = ev["scores"]; avg = sum(s.values()) / len(s)
+        s = ev["scores"]
+        avg = sum(s.values()) / len(s)
         fb = ev["feedback"] + (" STRUCTURAL: " + "; ".join(problems[:8]) if problems else "")
         return {"score": avg - 0.7 * len(problems), "pass": avg >= 3.8 and not problems, "feedback": fb}
 
@@ -293,7 +300,7 @@ def still_runs(mp4, threshold=4.0):
                          shell=True, capture_output=True, text=True).stderr
     starts = [float(m) for m in re.findall(r"freeze_start: ([\d.]+)", txt)]
     durs = [float(m) for m in re.findall(r"freeze_duration: ([\d.]+)", txt)]
-    return list(zip(starts, durs))
+    return list(zip(starts, durs, strict=False))
 
 
 def stage_render(run, teacher, visual, max_rounds, judge=True):
@@ -321,7 +328,8 @@ def stage_render(run, teacher, visual, max_rounds, judge=True):
         log(run, f"[render:{teacher}] r{rnd} rendered; still runs ≥4s: {len(stills)}")
         if not judge:
             return out_mp4
-        frames_dir = run / "video" / f"{teacher}_frames"; frames_dir.mkdir(exist_ok=True)
+        frames_dir = run / "video" / f"{teacher}_frames"
+        frames_dir.mkdir(exist_ok=True)
         t0, checks = 0.0, []
         for b in storyboard["beats"]:
             for k, s in enumerate(b["shots"]):
@@ -333,7 +341,8 @@ def stage_render(run, teacher, visual, max_rounds, judge=True):
                               f"Palette/layout: {json.dumps({k: visual[k] for k in ('palette', 'layout')})}\n"
                               "Score 1-5: legible; shows_the_phrase; on_style. "
                               'Return {"scores":{...},"fix":"prop change, or empty"}', images=[str(fp)], model=JUDGE, temperature=0)
-                sc = ev["scores"]; checks.append({"beat": b["i"], "shot": k, "avg": sum(sc.values()) / 3, "min": min(sc.values()), "fix": ev["fix"]})
+                sc = ev["scores"]
+                checks.append({"beat": b["i"], "shot": k, "avg": sum(sc.values()) / 3, "min": min(sc.values()), "fix": ev["fix"]})
             t0 += b["duration_s"]
         failing = [c for c in checks if c["avg"] < 3.7 or c["min"] < 3]
         (run / "video" / f"{teacher}_qa_r{rnd}.json").write_text(json.dumps({"stills": stills, "shots": checks}, indent=2))
@@ -341,13 +350,15 @@ def stage_render(run, teacher, visual, max_rounds, judge=True):
         if not failing and not stills:
             return out_mp4
         for c in failing:
-            b = next(x for x in storyboard["beats"] if x["i"] == c["beat"]); s = b["shots"][c["shot"]]
+            b = next(x for x in storyboard["beats"] if x["i"] == c["beat"])
+            s = b["shots"][c["shot"]]
             new = llm_json("Revise ONLY props to fix the note. Keep the template.",
                            f"Shot: {json.dumps(s)}\nSchema: {json.dumps(TEMPLATES[s['template']])}\nNote: {c['fix']}\nReturn {{\"props\":{{...}}}}", temperature=0.3)
             s["props"] = new["props"]
         if stills:
             visual["motion"]["camera"] = "push"
-        payload["theme"] = visual; payload["beats"] = storyboard["beats"]
+        payload["theme"] = visual
+        payload["beats"] = storyboard["beats"]
         timed.write_text(json.dumps(storyboard, indent=2))
     log(run, f"[render:{teacher}] max rounds; video at {out_mp4} with remaining issues")
     return out_mp4
@@ -374,7 +385,8 @@ def main():
 
     if a.render_only:
         visual = json.loads(visual_f.read_text())
-        visual.setdefault("motion", {}).setdefault("shot_seconds", [3, 8]); visual["motion"].setdefault("camera", "drift")
+        visual.setdefault("motion", {}).setdefault("shot_seconds", [3, 8])
+        visual["motion"].setdefault("camera", "drift")
         mp4 = stage_render(run, a.teacher, visual, a.max_rounds, judge=not a.no_judge)
         log(run, f"done → {mp4}")
         return

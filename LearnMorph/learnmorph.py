@@ -28,18 +28,18 @@ it will be fetched with youtube-transcript-api if installed.
 """
 
 import argparse
-import hashlib
 import glob
+import hashlib
 import json
 import os
 import random
 import re
 import sys
 import time
-from pathlib import Path
-
-import urllib.request
 import urllib.error
+import urllib.request
+from itertools import pairwise
+from pathlib import Path
 
 import runmeta
 
@@ -116,13 +116,15 @@ def _llm_uncached(payload, body):
         except urllib.error.HTTPError as e:
             msg = e.read().decode(errors="replace")[:500]
             if e.code == 400 and "temperature" in msg and "temperature" in payload:
-                del payload["temperature"]; body = json.dumps(payload).encode(); continue
+                del payload["temperature"]
+                body = json.dumps(payload).encode()
+                continue
             if e.code in (400, 401, 403, 404):
-                raise _APIError(f"{e.code}: {msg}")
+                raise _APIError(f"{e.code}: {msg}") from e
             if attempt == 3:
-                raise _APIError(f"{e.code} after retries: {msg}")
+                raise _APIError(f"{e.code} after retries: {msg}") from e
             time.sleep(3 * 2 ** attempt)
-        except (urllib.error.URLError, TimeoutError) as e:
+        except (urllib.error.URLError, TimeoutError):
             if attempt == 3:
                 raise
             time.sleep(3 * 2 ** attempt)
@@ -279,7 +281,7 @@ def grammars_too_similar(run, g1, g2, name1, name2):
     keys = set(g1["beat_frequency"]) | set(g2["beat_frequency"])
     v1 = [g1["beat_frequency"].get(k, 0) for k in keys]
     v2 = [g2["beat_frequency"].get(k, 0) for k in keys]
-    dot = sum(a * b for a, b in zip(v1, v2))
+    dot = sum(a * b for a, b in zip(v1, v2, strict=False))
     n1, n2 = sum(a * a for a in v1) ** .5, sum(b * b for b in v2) ** .5
     cos = dot / (n1 * n2) if n1 and n2 else 1
     run.log(f"[grammar-diff] cosine({name1},{name2}) = {cos:.3f}")
@@ -333,7 +335,7 @@ STYLE = {"habit_caps": True, "plan_budget": True, "sentence_length": True, "hone
 GATE_MODEL = os.getenv("LM_GATE_MODEL", "claude-opus-5-5")
 GATE_PASS = 6
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import style_traits as st
+import style_traits as st  # noqa: E402 - needs the sys.path line above
 
 
 def train_docs(corpus):
@@ -347,7 +349,8 @@ def _excerpts(corpus, n, size, seed):
         ss = st.sentences(rng.choice(docs)["text"])
         i, cur = rng.randrange(max(1, len(ss) - 10)), []
         while i < len(ss) and len(" ".join(cur).split()) < size:
-            cur.append(ss[i]); i += 1
+            cur.append(ss[i])
+            i += 1
         out.append(" ".join(cur))
     return out
 
@@ -357,7 +360,7 @@ def style_targets(run, teacher, corpus, grammar, planned_words):
     cached = run.load("profiles", teacher, "style_targets.json")
     if cached:  # rescale budgets if the plan's length differs from the estimate they were made for
         for kind in ("countable", "model_counted"):
-            cached[f"{kind}_budget"] = {k: int(round(r * planned_words / 1000))
+            cached[f"{kind}_budget"] = {k: round(r * planned_words / 1000)
                                         for k, r in cached[f"{kind}_rates_per_1000w"].items()}
         cached["planned_words"] = planned_words
         return cached
@@ -373,11 +376,11 @@ def style_targets(run, teacher, corpus, grammar, planned_words):
     seqs = grammar.get("beat_sequences", [])
     tgt = {"train_sources": [d["src"] for d in docs], "train_words": n_words, "planned_words": planned_words,
            "countable_rates_per_1000w": rates,
-           "countable_budget": {k: int(round(r * planned_words / 1000)) for k, r in rates.items()},
+           "countable_budget": {k: round(r * planned_words / 1000) for k, r in rates.items()},
            "model_counted_rates_per_1000w": model_rates,
-           "model_counted_budget": {k: int(round(r * planned_words / 1000)) for k, r in model_rates.items()},
+           "model_counted_budget": {k: round(r * planned_words / 1000) for k, r in model_rates.items()},
            "sentence_band": st.sentence_band(docs),
-           "real_transitions": sorted({f"{a}>{b}" for s in seqs for a, b in zip(s, s[1:])}),
+           "real_transitions": sorted({f"{a}>{b}" for s in seqs for a, b in pairwise(s)}),
            "real_openers": sorted({s[0] for s in seqs if s})}
     run.save(tgt, "profiles", teacher, "style_targets.json")
     return tgt
@@ -437,7 +440,7 @@ def stage_plan(run, teacher, topic, grammar, n_beats, max_rounds, corpus=None):
         problems = []
         if tgt:  # code checks: real transitions and structural budget
             seq = [b["beat"] for b in plan["beats"]]
-            bad = [f"{a}>{b}" for a, b in zip(seq, seq[1:]) if f"{a}>{b}" not in tgt["real_transitions"]]
+            bad = [f"{a}>{b}" for a, b in pairwise(seq) if f"{a}>{b}" not in tgt["real_transitions"]]
             if bad:
                 problems.append(f"beat moves never seen in the real lessons: {bad}")
             if seq and seq[0] not in tgt["real_openers"]:
@@ -462,7 +465,7 @@ def stage_plan(run, teacher, topic, grammar, n_beats, max_rounds, corpus=None):
         s = ev["scores"]
         avg = sum(s.values()) / len(s)
         ok = avg >= 4 and min(s.values()) >= 3 and not problems
-        return {"score": avg - len(problems), "pass": ok, "feedback": "; ".join(problems + [ev["feedback"]])}
+        return {"score": avg - len(problems), "pass": ok, "feedback": "; ".join([*problems, ev["feedback"]])}
 
     out = step_loop(run, f"plan:{teacher}", produce, evaluate, max_rounds, ("plans", f"{teacher}.json"))
     return _normalize(out)
@@ -524,7 +527,8 @@ def stage_beats(run, teacher, plan, grammar, bank, n_cand, max_rounds, corpus=No
         sblock = sentence_block(tgt) if tgt and STYLE["sentence_length"] else ""
         rnd = {"n": 0}
 
-        def produce(feedback, b=b, prev=prev, pairs=pairs):
+        def produce(feedback, b=b, prev=prev, pairs=pairs, rnd=rnd, recipe_bits=recipe_bits,
+                    bblock=bblock, sblock=sblock, words=words, nxt=nxt):
             rnd["n"] += 1
             fb = f"\nThe last batch was rejected. Notes:\n{feedback}\nProduce candidates that fix this and differ from each other.\n" if feedback else ""
             out = llm_json(
@@ -542,7 +546,8 @@ def stage_beats(run, teacher, plan, grammar, bank, n_cand, max_rounds, corpus=No
                 temperature=0.9)
             return {"cands": out["candidates"], "winner": None, "score": 0}
 
-        def evaluate(out, b=b, prev=prev, pairs=pairs):
+        def evaluate(out, b=b, prev=prev, pairs=pairs, rnd=rnd, recipe_bits=recipe_bits,
+                     remaining=remaining, sblock=sblock):
             cands, notes = list(enumerate(out["cands"])), []
             if remaining:  # habit caps: hard reject in code
                 ok = []
@@ -559,7 +564,7 @@ def stage_beats(run, teacher, plan, grammar, bank, n_cand, max_rounds, corpus=No
                 checked = [(i, c, *st.band_check(c, tgt["sentence_band"])) for i, c in cands]
                 ok = [(i, c) for i, c, good, _, _ in checked if good]
                 if not ok:
-                    i, c, _, d, _ = min(checked, key=lambda x: x[3])
+                    i, c, _, d, _ = min(checked, key=lambda row: row[3])
                     out.update(winner=c, score=0)
                     return {"score": -1 - d, "pass": False, "feedback": "Rejected in code: "
                             + "; ".join(f"cand {i}: {m}" for i, _, _, _, m in checked)}
@@ -615,7 +620,7 @@ def stage_assemble(run, teacher, beats, grammar, bank, plan, n_cand, max_rounds)
     scores = [x["score"] for x in beats]
     third = max(1, len(scores) // 3)
     drift = (sum(scores[:third]) / third) - (sum(scores[-third:]) / third)
-    run.log(f"[assemble:{teacher}] drift (first third − last third) = {drift:.2f}")
+    run.log(f"[assemble:{teacher}] drift (first third − last third) = {drift:.2f}")  # noqa: RUF001 - log text
     if drift > 0.5 and not STYLE["sentence_length"] and not STYLE["habit_caps"]:  # regeneration only in legacy mode
         run.log(f"[assemble:{teacher}] drift detected → regenerating last third with opening beat as anchor")
         anchor = beats[0]["text"]
@@ -647,10 +652,11 @@ def stage_assemble(run, teacher, beats, grammar, bank, plan, n_cand, max_rounds)
 def stage_validate(run, scripts, grammars, trials=10):
     names = list(scripts)
     if len(names) != 2:
-        run.log("[validate] need exactly two teachers"); return None
+        run.log("[validate] need exactly two teachers")
+        return None
     a, b = names
     hits, per_trial = 0, []
-    for t in range(trials):
+    for _t in range(trials):
         order = [a, b] if random.random() < 0.5 else [b, a]
         ev = llm_json(
             "You are given two teachers' move grammars and two anonymous lesson scripts on the same topic. "
