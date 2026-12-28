@@ -3,10 +3,10 @@
  * No lesson-specific code here or in the templates: everything on screen comes from the compiled JSON.
  */
 import React, { useEffect, useMemo } from "react";
-import { AbsoluteFill, Html5Audio, Sequence, continueRender, delayRender, interpolate, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Freeze, Html5Audio, Sequence, continueRender, delayRender, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { SCENE_FADE, chainOf, parseProps, type Compiled, type CompiledScene } from "./compile";
 import { ensureFonts } from "./fonts";
-import { KitCtx, Stage, makeKit } from "./kit";
+import { KitCtx, SceneInfoCtx, Stage, makeKit, smooth } from "./kit";
 import { issuesOf } from "./schema";
 import { V3_TEMPLATES } from "../templates/v3";
 import type { Interactive } from "../templates/v3_types";
@@ -23,6 +23,16 @@ const Fade: React.FC<{ scene: CompiledScene; tail: number; first: boolean; child
   const o = Math.min(scene.fadeIn ? interpolate(f, first ? [0, SCENE_FADE] : [IN_AT, SCENE_FADE], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1,
     tail ? interpolate(f, [d - 1, d + tail - 1], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1);
   return <AbsoluteFill data-lm-scene={scene.id} style={{ opacity: o }}>{children}</AbsoluteFill>;
+};
+
+/** Packs with `board: "scroll"`: the page moves instead of fading, SCROLL frames either side of the cut. `out`/`into`: 1 = on to new space, -1 = back up to an earlier board. */
+const SCROLL = 9;
+const Page: React.FC<{ scene: CompiledScene; out: number; into: number; at: number; preroll?: boolean; children: React.ReactNode }> = ({ scene, out, into, at, preroll, children }) => {
+  const f = useCurrentFrame() - at; const d = scene.duration; const moved = (t: number) => 1080 * smooth((t + SCROLL) / (2 * SCROLL));
+  const dy = out && f > d - SCROLL ? -out * moved(f - d) : into && f < SCROLL ? into * (1080 - moved(f)) : 0;
+  return <SceneInfoCtx.Provider value={{ from: scene.from, pointer: scene.pointer, secretUntil: scene.cp?.resumeFrame, dy, penHidden: !!preroll || f >= d }}>
+    <AbsoluteFill data-lm-scene={scene.id} style={{ transform: dy ? `translateY(${dy}px)` : undefined }}>{preroll ? <Freeze frame={0}>{children}</Freeze> : children}</AbsoluteFill>
+  </SceneInfoCtx.Provider>;
 };
 
 /** Layout gate probe: after fonts and layout settle, print what is on screen as one console line the gate script reads. */
@@ -63,18 +73,23 @@ export const SceneLesson: React.FC<LessonProps> = ({ lesson, interactive, gate }
         <style>{`.lm-opt:hover{background:${kit.hex("ink")}14!important}.lm-opt:focus-visible{outline:4px solid ${kit.hex("accent")};outline-offset:4px}`}</style>
         <Stage>
           {lesson.scenes.map((s, i) => {
-            const tail = s.fadeOut && i < lesson.scenes.length - 1 ? OUT : 0;
+            const scroll = lesson.pack.behaviour?.board === "scroll"; const way = (n?: CompiledScene) => (n && (n.props as { continues?: string }).continues ? -1 : 1);
+            const tail = s.fadeOut && i < lesson.scenes.length - 1 ? (scroll ? SCROLL : OUT) : 0;
             const Tpl = V3_TEMPLATES[s.template]; const chain = chainOf(lesson.scenes as any, s as any) as unknown as CompiledScene[];
-            return (
-              <Sequence key={s.id} from={s.from} durationInFrames={s.duration + tail} name={`${s.id} · ${s.template}`}>
+            const tpl = <Tpl scene={s} chain={chain} lesson={lesson} assetUrl={assetUrl} interactive={interactive} />;
+            const page = { scene: s, out: tail ? way(lesson.scenes[i + 1]) : 0, into: s.fadeIn && i > 0 ? way(s) : 0 };
+            return (<React.Fragment key={s.id}>
+              {scroll && page.into !== 0 && <Sequence from={s.from - SCROLL} durationInFrames={SCROLL} name={`${s.id} scrolls in`}><Page {...page} at={SCROLL} preroll>{tpl}</Page></Sequence>}
+              <Sequence from={s.from} durationInFrames={s.duration + tail} name={`${s.id} · ${s.template}`}>
                 {!gate?.probe && s.audio.segments.map((seg, i) => (
                   <Sequence key={i} from={seg.from} durationInFrames={seg.duration} layout="none" name="narration">
                     <Html5Audio src={url(s.audio.src)} trimBefore={seg.trimBefore || undefined} />
                   </Sequence>
                 ))}
-                <Fade scene={s} tail={tail} first={i === 0}><Tpl scene={s} chain={chain} lesson={lesson} assetUrl={assetUrl} interactive={interactive} /></Fade>
+                {scroll ? <Page {...page} at={0}>{tpl}</Page>
+                  : <SceneInfoCtx.Provider value={{ from: s.from, pointer: s.pointer, secretUntil: s.cp?.resumeFrame, dy: 0, penHidden: false }}><Fade scene={s} tail={tail} first={i === 0}>{tpl}</Fade></SceneInfoCtx.Provider>}
               </Sequence>
-            );
+            </React.Fragment>);
           })}
         </Stage>
         {gate?.probe && <GateProbe />}

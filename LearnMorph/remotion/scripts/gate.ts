@@ -31,10 +31,11 @@ import { openSession, type Session } from "./remotion";
 export const LIMITS = {
   safe_margin_px: 40, min_font_px: 28, contrast: 4.5, max_words: 12, max_event_offset_s: 0.3, max_empty_s: 0.7, min_s: 120, max_s: 180, samples_per_s: 2,
   max_still_s: 4, /** share of the canvas that must differ between two samples to count as a visual change */ min_change: 0.0008, thin_after_s: 1,
+  /** packs with behaviour.pointer: the pen never stops for longer than this, think pauses included; the pen is tiny, so the bar for "changed" is lower */ pointer_max_still_s: 2, pointer_min_change: 0.00005,
 };
 const W = 1920, H = 1080, SCALE = 0.5;
 
-type El = { scene?: string; kind: "text" | "stroke" | "block" | "image"; id: string; shape?: string; words?: string; color?: string; size?: number; p: number; anim: boolean; on: string[]; dim: number; bleed: boolean; rect: [number, number, number, number]; opacity: number; pts?: number[] };
+type El = { scene?: string; kind: "text" | "stroke" | "block" | "image" | "pen"; id: string; shape?: string; words?: string; color?: string; size?: number; p: number; anim: boolean; on: string[]; dim: number; bleed: boolean; rect: [number, number, number, number]; opacity: number; pts?: number[] };
 type Failure = { scene: string; frame: number | null; check: string; detail: string };
 type Rect = [number, number, number, number];
 
@@ -85,7 +86,8 @@ function staticChecks(run: string, pack: string, compiled: Compiled): Failure[] 
 }
 
 function checkFrame(s: CompiledScene, frame: number, all: El[], png: PNG, isLast: boolean, fps: number) {
-  const els = all.filter((e) => e.scene === s.id); // the previous scene is still dissolving during the first half second
+  const penBox = all.find((e) => e.scene === s.id && e.kind === "pen")?.rect; // the resting pen is not content, and its own pixels are not a word's background
+  const els = all.filter((e) => e.scene === s.id && e.kind !== "pen"); // the previous scene is still dissolving during the first half second
   const fails: Failure[] = []; const fail = (check: string, detail: string) => fails.push({ scene: s.id, frame, check, detail });
   const shown = els.filter((e) => e.opacity >= 0.05 && e.p > 0.02 && e.rect[2] > 0 && e.rect[3] > 0);
   const solid = shown.filter((e) => e.opacity >= 0.5);
@@ -131,6 +133,7 @@ function checkFrame(s: CompiledScene, frame: number, all: El[], png: PNG, isLast
       const fg = hexRgb(t.color); const a = Math.min(1, t.opacity); const rs: number[] = [];
       const x0 = Math.max(0, t.rect[0]), x1 = Math.min(W - 1, t.rect[0] + t.rect[2]), y0 = Math.max(0, t.rect[1]), y1 = Math.min(H - 1, t.rect[1] + t.rect[3]);
       for (let y = y0; y <= y1; y += 4) for (let x = x0; x <= x1; x += 4) {
+        if (penBox && x >= penBox[0] - 4 && x <= penBox[0] + penBox[2] + 4 && y >= penBox[1] - 4 && y <= penBox[1] + penBox[3] + 4) continue;
         const i = (Math.min(png.height - 1, Math.floor(y * SCALE)) * png.width + Math.min(png.width - 1, Math.floor(x * SCALE))) * 4;
         const bg = [png.data[i], png.data[i + 1], png.data[i + 2]]; const mix = fg.map((c, k) => c * a + bg[k] * (1 - a));
         rs.push(ratio(lum(mix[0], mix[1], mix[2]), lum(bg[0], bg[1], bg[2])));
@@ -165,11 +168,12 @@ async function gateMode(sess: Session, run: string, pack: string, mode: "video" 
   });
   // stillness: how long the picture stays the same while someone is talking (the silent think-pause does not count)
   let stillFrom = 0; let longest = { s: 0, scene: "", at_s: 0 }; const reported = new Set<number>();
+  const pen = !!compiled.pack.behaviour?.pointer; const maxStill = pen ? LIMITS.pointer_max_still_s : LIMITS.max_still_s; const minChange = pen ? LIMITS.pointer_min_change : LIMITS.min_change;
   shots.forEach((q, i) => {
-    const p = shots[i - 1]; const silent = q.s.cp && q.lf >= q.s.cp.pauseFrame && q.lf <= q.s.cp.resumeFrame;
-    if (!p || silent || p.sig !== q.sig || changed(p.png, q.png) >= LIMITS.min_change) { stillFrom = q.frame; return; }
+    const p = shots[i - 1]; const silent = !pen && q.s.cp && q.lf >= q.s.cp.pauseFrame && q.lf <= q.s.cp.resumeFrame;
+    if (!p || silent || p.sig !== q.sig || changed(p.png, q.png) >= minChange) { stillFrom = q.frame; return; }
     const secs = (q.frame - stillFrom) / compiled.fps; if (secs > longest.s) longest = { s: +secs.toFixed(1), scene: q.s.id, at_s: +(stillFrom / compiled.fps).toFixed(1) };
-    if (secs > LIMITS.max_still_s && !reported.has(stillFrom)) { reported.add(stillFrom); failures.push({ scene: q.s.id, frame: q.lf, check: "frozen", detail: `nothing has moved since ${(stillFrom / compiled.fps).toFixed(1)} s` }); }
+    if (secs > maxStill && !reported.has(stillFrom)) { reported.add(stillFrom); failures.push({ scene: q.s.id, frame: q.lf, check: "frozen", detail: `nothing has moved since ${(stillFrom / compiled.fps).toFixed(1)} s` }); }
   });
   const seen = new Set<string>(); // the same fault on neighbouring samples is one failure
   for (const q of shots) for (const f of q.fails) { const key = `${f.scene}|${f.check}|${f.detail.replace(/[\d.]+(:1|%| s)|\[[^\]]*\]/g, "")}`; if (!seen.has(key)) { seen.add(key); failures.push(f); } }

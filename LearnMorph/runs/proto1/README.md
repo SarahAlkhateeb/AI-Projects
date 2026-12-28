@@ -1,12 +1,17 @@
-# proto1: one lesson, three looks (WS5 output prototype)
+# proto1: one lesson, three designed looks and two measured ones (WS5 output prototype)
 
-"Why your heart has four chambers", just under 3 minutes, one hand-written script and one narration, rendered three times.
+"Why your heart has four chambers", just under 3 minutes, one hand-written script and one narration, rendered five times.
 
 | folder | look | what it is |
 |---|---|---|
 | `geometric-morph/` | A | dark canvas, solid shapes, one object that changes across scenes |
 | `digital-blackboard/` | B | black board, coloured pen, drawn stroke by stroke and left on the board |
 | `paper-notebook/` | C | B's scenes on warm paper with dark ink: a different palette and picture set, no new template |
+| `measured-lecturer/` | measured | black board and the pen habits measured from the lecturer videos |
+| `measured-3b1b/` | measured | black canvas and the build, morph and colour habits measured from the 3b1b videos |
+
+The first three were designed by eye. The two measured ones take their numbers and colours from `profiles/<teacher>/renderer_pack.json`;
+the folder names are only the profile ids, and no teacher's name, voice, characters or artwork is used.
 
 ## Open it
 
@@ -33,6 +38,28 @@ npx tsx scripts/render.ts --run proto1 --pack geometric-morph     # -> lesson.mp
 
 Sources: `scenes/<look>.json`, `style_packs/<look>.json`, `assets/audio/`, `assets/img/`, `images/shapes.json`.
 `assets/img_v1/` and `assets/audio_v1/` hold the pictures and narration of the earlier versions.
+
+## Measured looks
+
+A style pack may carry an optional `behaviour` block. A pack without it renders exactly as before.
+
+| field | effect |
+|---|---|
+| `pointer.moving_share` | between strokes the pen stays on screen, goes to the mark an event targets or to the written word being spoken, and traces it; the share is how much of that time it moves |
+| `pen.switches_per_min`, `pen.colors` | one pen for everything drawn, changed at that rate at the next element. Overrides the lesson's mark colours, so colour carries no meaning |
+| `board` | `scroll`: a board the next scene does not continue moves up out of view (and back down when a scene returns to an earlier board). `clear` or absent: it fades |
+| `element_build_s` | how long everything drawn on one anchor takes to appear, and how long a morph takes. Shortened when the next event comes sooner |
+| palette role `watch` | the colour that marks and parts turn to while an `emphasize` event is on them. A lesson that paints anything with it is rejected |
+
+For a pack with `pointer` the gate also fails if the picture is completely still for more than 2 s, think pauses included.
+
+```bash
+# from the repository root: measures lesson.mp4 with the code that measured the teachers -> <look>/measured.json
+uv run --python cpython-3.12-macos-aarch64-none remotion/scripts/measure_look.py --pack measured-lecturer --teacher lecturer
+```
+
+In `measured-3b1b` the pack's yellow moved from `accent` to `watch`, and `accent` became white, so that yellow is only ever emphasis.
+The lecturer pack's purple is too dark to read as text on black (about 2.5:1), so it is left out of the pen rotation.
 
 ## Pictures
 

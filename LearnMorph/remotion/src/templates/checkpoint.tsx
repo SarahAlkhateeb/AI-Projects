@@ -43,18 +43,20 @@ export const CheckpointScene: React.FC<V3TemplateProps> = ({ scene, assetUrl, in
   marks.push({ id: "cp_tick", kind: "path", d: tick(iCorrect), color: "support", width: 10 }); events.push({ action: "draw", target: "cp_tick", frame: instant ? -1e6 : revealStart });
   const wrong = instant && answered !== cp.correct ? cp.options.findIndex((o) => o.id === answered) : -1;
   if (wrong >= 0) { const y = oy(wrong) + OPT_H / 2; marks.push({ id: "cp_cross", kind: "path", d: `M ${tx + 8} ${y - 24} L ${tx + 56} ${y + 24} M ${tx + 56} ${y - 24} L ${tx + 8} ${y + 24}`, color: "warm", width: 10 }); events.push({ action: "draw", target: "cp_cross", frame: -1e6 }); }
-  marks.push(...props.marks); events.push(...scene.events.filter((e) => e.action !== "show"));
-  const ty = endY + 66;
-  if (timed) { marks.push(text("cp_hint", HINT, colX + 78, ty + 15, kit.drawn ? 60 : 44, "accent")); events.push({ action: "draw", target: "cp_hint", frame: cp.pauseFrame }, { action: "erase", target: "cp_hint", frame: cp.resumeFrame - 9 }); }
+  marks.push(...props.marks.map((m) => ({ ...m }))); events.push(...scene.events.filter((e) => e.action !== "show"));
+  const ty = endY + 66; const hint = scene.pen ?? (kit.pack.behaviour ? "ink" : "accent"); // a measured accent may be too dark to read as text
+  if (timed) { marks.push(text("cp_hint", HINT, colX + 78, ty + 15, kit.drawn ? 60 : 44, hint)); events.push({ action: "draw", target: "cp_hint", frame: cp.pauseFrame }, { action: "erase", target: "cp_hint", frame: cp.resumeFrame - 9 }); }
+
+  if (scene.pen) for (const m of marks) { m.color = scene.pen; if ("fill" in m && m.fill) m.fill = scene.pen; } // one pen: the tick and the dimmed options carry the verdict, not a colour
 
   const override = (id: string): MarkOverride | undefined => {
     const m = id.match(/^optt?_(.+)$/); if (!m || k <= 0) return undefined;
-    if (m[1] === cp.correct) return { color: kit.hex("support") };
-    if (instant && m[1] === answered) return { color: kit.hex("warm") };
-    return { opacity: 1 - 0.26 * k };
+    if (m[1] === cp.correct) return scene.pen ? undefined : { color: kit.hex("support") };
+    if (instant && m[1] === answered) return scene.pen ? undefined : { color: kit.hex("warm") };
+    return { opacity: 1 - (scene.pen ? 0.2 : 0.26) * k };
   };
 
-  const imgOp = interpolate(f, [fImg, fImg + 10], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const imgOp = interpolate(f, [fImg, fImg + (kit.drawn ? 10 : kit.buildFrames ?? 10)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const zoom = interpolate(f, [0, scene.duration], [1.02, 1.09]);
   const holdT = timed ? clamp01((f - cp.pauseFrame) / cp.holdFrames) : 0;
   const ringOp = timed ? interpolate(f, [cp.pauseFrame, cp.pauseFrame + 6, cp.resumeFrame - 9, cp.resumeFrame - 2], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
@@ -68,8 +70,8 @@ export const CheckpointScene: React.FC<V3TemplateProps> = ({ scene, assetUrl, in
       <MarkLayer marks={marks} events={events} duration={scene.duration} override={override} quick={quick}>
         {ringOp > 0 && <g opacity={ringOp} transform={`translate(${colX + 30} ${ty})`}>
           <circle r={R} fill="none" stroke={kit.hex("muted")} strokeOpacity={0.4} strokeWidth={6} />
-          <circle r={R} fill="none" stroke={kit.hex("accent")} strokeWidth={6} strokeLinecap="round" strokeDasharray={`${C} ${C}`} strokeDashoffset={C * holdT} transform="rotate(-90)" />
-          <path d="M -7 -10 L -7 10 M 7 -10 L 7 10" stroke={kit.hex("accent")} strokeWidth={6} strokeLinecap="round" />
+          <circle r={R} fill="none" stroke={kit.hex(hint)} strokeWidth={6} strokeLinecap="round" strokeDasharray={`${C} ${C}`} strokeDashoffset={C * holdT} transform="rotate(-90)" />
+          <path d="M -7 -10 L -7 10 M 7 -10 L 7 10" stroke={kit.hex(hint)} strokeWidth={6} strokeLinecap="round" />
         </g>}
       </MarkLayer>
       {interactive && answered === undefined && f >= fOpts && cp.options.map((o, i) => (

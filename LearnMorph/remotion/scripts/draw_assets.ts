@@ -9,9 +9,9 @@ import path from "node:path";
 import rough from "roughjs";
 import { args, assetsDir, readJson, runDir } from "./lib";
 
-type Look = { kind: "flat" | "pen"; bg: string; ink: string; cool: string; warm: string; accent: string; support: string; muted: string; wash: number };
+type Look = { kind: "flat" | "pen"; bg: string; ink: string; cool: string; warm: string; accent: string; support: string; muted: string; wash: number; /** Body colour for looks that must stay inside a measured palette. */ tissue?: string; /** Blood cells keep two colours even in a one-pen look. */ blood?: [string, string] };
 const run = args().run ?? "proto1"; const S = readJson(path.join(runDir(run), "images", "shapes.json")); const gen = rough.generator();
-const PREFIX: Record<string, string> = { "geometric-morph": "gm", "digital-blackboard": "bb", "paper-notebook": "pn" };
+const PREFIX: Record<string, string> = { "geometric-morph": "gm", "digital-blackboard": "bb", "paper-notebook": "pn", "measured-lecturer": "ml", "measured-3b1b": "mb" };
 
 let uid = 0; let defs = "";
 const lighten = (hex: string, k: number) => "#" + [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, "0"); }).join("");
@@ -38,7 +38,7 @@ const tube = (L: Look, d: string, color: string, w: number) => L.kind === "flat"
   : `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${L.bg}" stroke-width="${w - 14}" stroke-linecap="round"/>${L.wash ? `<path d="${d}" fill="none" stroke="${color}" opacity="${L.wash}" stroke-width="${w - 14}" stroke-linecap="round"/>` : ""}`;
 const place = (body: string, x: number, y: number, k: number) => `<g transform="translate(${x} ${y}) scale(${k})">${body}</g>`;
 const halo = (L: Look, cx: number, cy: number, r: number, color: string, op: number) => {
-  if (L.kind !== "flat") return ""; const id = `a${uid++}`; defs += `<radialGradient id="${id}"><stop offset="0" stop-color="${color}" stop-opacity="${op}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`;
+  if (L.kind !== "flat" || L.tissue) return ""; const id = `a${uid++}`; defs += `<radialGradient id="${id}"><stop offset="0" stop-color="${color}" stop-opacity="${op}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`;
   return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${id})"/>`;
 };
 const cell = (L: Look, x: number, y: number, r: number, color: string) => L.kind === "flat"
@@ -46,28 +46,28 @@ const cell = (L: Look, x: number, y: number, r: number, color: string) => L.kind
   : `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" stroke="${L.bg}" stroke-width="5"/>`;
 
 function heart(L: Look, o: { hole?: boolean; cells?: "apart" | "mixed" } = {}) {
-  const h = S.heart; const pen = L.kind === "pen"; const muscle = pen ? L.ink : "#5B3550";
+  const h = S.heart; const pen = L.kind === "pen"; const muscle = pen ? L.ink : L.tissue ?? "#5B3550";
   const chamber = (d: string, c: string) => area(L, d, c, pen ? { gap: 15, line: 6 } : { line: 4 });
   let s = tube(L, h.vena, L.cool, 74) + tube(L, h.pulm, L.cool, 66) + tube(L, h.aorta, L.warm, 76) + area(L, h.muscle, muscle, { line: 8 });
   s += chamber(h.ra, L.cool) + chamber(h.rv, L.cool) + chamber(h.la, L.warm) + chamber(h.lv, L.warm);
   if (o.hole) s += `<path d="M 440 560 C 480 545 540 545 590 556 L 594 640 C 550 652 500 652 470 642 Z" fill="${L.bg}"/>` + line(L, "M 458 556 C 500 544 540 544 566 552 M 480 646 C 520 656 552 656 584 646", L.accent, 9);
   const apart = [[330, 560, 0], [385, 620, 0], [430, 700, 0], [340, 640, 0], [640, 560, 1], [690, 600, 1], [640, 690, 1], [688, 520, 1]];
   const mixed = [[330, 560, 0], [530, 598, 0], [640, 640, 0], [385, 640, 1], [640, 550, 1], [470, 590, 1], [440, 700, 1], [690, 600, 0], [630, 720, 1], [350, 620, 0]];
-  for (const [x, y, c] of o.cells ? (o.cells === "mixed" ? mixed : apart) : []) s += cell(L, x, y, 21, c ? L.warm : L.cool);
+  for (const [x, y, c] of o.cells ? (o.cells === "mixed" ? mixed : apart) : []) s += cell(L, x, y, 21, c ? L.blood?.[1] ?? L.warm : L.blood?.[0] ?? L.cool);
   return s;
 }
 function lungs(L: Look) {
-  const c = L.kind === "flat" ? "#C98BA6" : L.ink; const l = S.lungs;
+  const c = L.kind === "flat" ? L.tissue ?? "#C98BA6" : L.ink; const l = S.lungs;
   return area(L, l.left, c, { line: 8 }) + area(L, l.right, c, { line: 8 }) + line(L, l.pipe, L.kind === "flat" ? L.ink : L.muted, 20) + line(L, l.twigs, L.kind === "flat" ? L.ink : L.muted, 9, 0.8);
 }
 function person(L: Look, vessels = true) {
-  const c = L.kind === "flat" ? "#566384" : L.ink; const p = S.person;
+  const c = L.kind === "flat" ? L.tissue ?? "#566384" : L.ink; const p = S.person;
   let s = area(L, p.head, c, { line: 7 }) + area(L, p.body, c, { line: 7 });
   if (vessels) s += line(L, "M 236 300 L 232 560 C 222 700 196 800 182 920 M 232 330 C 160 360 110 450 86 556", L.cool, 9) + line(L, "M 284 300 L 288 560 C 298 700 324 800 338 920 M 288 330 C 360 360 410 450 434 556", L.warm, 9) + cell(L, 262, 318, 26, L.warm);
   return s;
 }
 function fish(L: Look) {
-  const f = S.fish; const flat = L.kind === "flat"; const c = flat ? "#1D3156" : L.ink; const fin = flat ? L.cool : L.ink;
+  const f = S.fish; const flat = L.kind === "flat"; const c = flat ? L.tissue ?? "#1D3156" : L.ink; const fin = flat ? L.cool : L.ink;
   return area(L, f.tail, fin, { line: 7, gap: flat ? undefined : 26 }) + area(L, f.dorsal, fin, { line: 7, gap: flat ? undefined : 26 }) + area(L, f.belly, fin, { line: 7, gap: flat ? undefined : 26 }) + area(L, f.body, c, { line: 8 }) +
     line(L, f.scales, flat ? L.cool : L.muted, 6, flat ? 0.3 : 0.55) + line(L, f.gills, L.accent, 11) + area(L, f.eye, L.ink, { solid: true, line: 4 }) + area(L, f.pupil, L.kind === "flat" ? "#10131C" : L.bg, { solid: true, line: 2 }) + line(L, f.mouth, L.ink, 7);
 }
@@ -89,7 +89,7 @@ const out = path.join(assetsDir(run), "img"); fs.mkdirSync(out, { recursive: tru
 for (const file of fs.readdirSync(path.join(runDir(run), "style_packs"))) {
   const name = file.replace(/\.json$/, ""); const pre = PREFIX[name]; if (!pre) continue; const pack = readJson(path.join(runDir(run), "style_packs", file));
   const hex = Object.fromEntries(pack.canvas.palette.map((p: any) => [p.role, p.hex])); const paper = pack.canvas.texture === "paper";
-  const L = { kind: pack.build.mode === "drawn_live" ? "pen" : "flat", bg: pack.canvas.background, ...hex, wash: paper ? 0.16 : 0.1 } as Look;
+  const L = { kind: pack.build.mode === "drawn_live" ? "pen" : "flat", bg: pack.canvas.background, ...hex, wash: paper ? 0.16 : pack.behaviour ? 0 : 0.1, ...(pack.behaviour ? { tissue: lighten(hex.muted, -0.45) } : {}), ...(pack.behaviour?.pen ? { blood: [hex.cool, hex.warm], cool: hex.ink, warm: hex.ink, accent: hex.ink, support: hex.ink, muted: hex.ink } : {}) } as Look;
   const save = (key: string, w: number, h: number, draw: () => string) => { uid = 0; defs = ""; const body = draw(); fs.writeFileSync(path.join(out, `${pre}_${key}.svg`), `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${defs}</defs>${body}</svg>`); };
   save("heart", 1000, 1000, () => heart(L)); save("lungs", 1000, 900, () => lungs(L)); save("person", 520, 1000, () => person(L)); save("fish", 1000, 660, () => fish(L)); save("frog", 1000, 800, () => frog(L));
   save("hero", 1920, 1080, () => halo(L, 1330, 540, 760, L.cool, 0.3) + halo(L, 1450, 560, 560, L.warm, 0.24) + place(heart(L), 860, 50, 0.98));

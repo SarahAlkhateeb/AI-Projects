@@ -4,7 +4,8 @@
  */
 import { z } from "zod";
 
-export const ROLES = ["ink", "cool", "warm", "accent", "support", "muted"] as const;
+/** `watch` is reserved: the pack may define its colour, but a lesson may not paint anything with it. Emphasis events turn their target to it. */
+export const ROLES = ["ink", "cool", "warm", "accent", "support", "muted", "watch"] as const;
 export const Role = z.enum(ROLES);
 export type Role = z.infer<typeof Role>;
 
@@ -20,6 +21,17 @@ export const StylePack = z.strictObject({
     palette: z.array(z.strictObject({ hex: Hex, role: Role })).min(3),
   }),
   build: z.strictObject({ mode: z.enum(["morphed", "drawn_live", "revealed"]), new_elements_per_min: z.number(), accumulates: z.boolean() }),
+  /** Optional measured behaviour. A pack without it renders exactly as before. */
+  behaviour: z.strictObject({
+    /** The pen stays on screen between strokes and points at what is being said; it moves for this share of that time. */
+    pointer: z.strictObject({ moving_share: z.number().min(0.5).max(1) }).optional(),
+    /** One pen at a time for everything drawn, changed at this rate. Overrides the lesson's mark colours. */
+    pen: z.strictObject({ switches_per_min: z.number().positive().max(30), colors: z.array(Role).min(2) }).optional(),
+    /** What happens to a board the next scene does not continue: faded out, or scrolled away. */
+    board: z.enum(["clear", "scroll"]).optional(),
+    /** Seconds one new element (everything drawn on one anchor) takes to appear, and a morph takes to finish. */
+    element_build_s: z.number().min(0.3).max(5).optional(),
+  }).optional(),
   attention: z.array(z.string()),
   rhythm: z.strictObject({ wpm: z.number(), pause_s: z.number().min(0).max(2), visual_lead_s: z.number().min(0).max(0.3), still_hold_p95_s: z.number() }),
   text: z.strictObject({ onscreen_words_median: z.number(), text_narration_overlap: z.number() }),

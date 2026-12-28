@@ -1,0 +1,2754 @@
+{
+ "title": "Why your heart has four chambers",
+ "style_pack": "measured-3b1b",
+ "scenes": [
+  {
+   "id": "s1_hook",
+   "purpose": "hook",
+   "visual_idea": "A heart cut open, the number, then the question the lesson answers.",
+   "template": "illustration",
+   "props": {
+    "image": "mb_hero",
+    "camera": {
+     "from": {
+      "cx": 960,
+      "cy": 540,
+      "zoom": 1
+     },
+     "to": {
+      "cx": 960,
+      "cy": 540,
+      "zoom": 1
+     }
+    },
+    "scrim": "left",
+    "marks": [
+     {
+      "id": "t_count",
+      "kind": "text",
+      "text": "100,000",
+      "x": 200,
+      "y": 360,
+      "size": 116,
+      "color": "accent",
+      "anchor": "start"
+     },
+     {
+      "id": "t_why",
+      "kind": "text",
+      "text": "why 4?",
+      "x": 200,
+      "y": 800,
+      "size": 100,
+      "color": "warm",
+      "anchor": "start"
+     },
+     {
+      "id": "a_why",
+      "kind": "arrow",
+      "from": [
+       560,
+       766
+      ],
+      "to": [
+       920,
+       630
+      ],
+      "bend": -46,
+      "color": "warm",
+      "width": 6
+     }
+    ]
+   },
+   "narration": "Your heart beats about a hundred thousand times a day. Inside it are four separate chambers. Why four? A fish gets by with two.",
+   "events": [
+    {
+     "anchor_phrase": "a hundred thousand",
+     "action": "draw",
+     "target": "t_count"
+    },
+    {
+     "anchor_phrase": "Why four",
+     "action": "draw",
+     "target": "t_why"
+    },
+    {
+     "anchor_phrase": "Why four",
+     "action": "draw",
+     "target": "a_why"
+    }
+   ]
+  },
+  {
+   "id": "s2_fish",
+   "purpose": "contrast case",
+   "visual_idea": "A fish, its two-room pump, and one loop that slows after the gills.",
+   "template": "morph_object",
+   "props": {
+    "states": [
+     {
+      "id": "f1",
+      "parts": {
+       "fp": {
+        "x": 892,
+        "y": 690,
+        "w": 250,
+        "h": 110,
+        "r": 55,
+        "color": "cool",
+        "fill": 0.75
+       }
+      }
+     },
+     {
+      "id": "f2",
+      "extends": "f1",
+      "parts": {
+       "fp": null,
+       "fv": {
+        "x": 828,
+        "y": 690,
+        "w": 124,
+        "h": 112,
+        "r": 50,
+        "color": "cool",
+        "fill": 0.75,
+        "from": "fp"
+       },
+       "fa": {
+        "x": 968,
+        "y": 690,
+        "w": 108,
+        "h": 92,
+        "r": 44,
+        "color": "cool",
+        "fill": 0.75,
+        "from": "fp"
+       }
+      }
+     },
+     {
+      "id": "f3",
+      "extends": "f2",
+      "links": {
+       "to_gills": {
+        "pts": [
+         [
+          800,
+          626
+         ],
+         [
+          780,
+          560
+         ],
+         [
+          752,
+          490
+         ]
+        ],
+        "color": "cool",
+        "width": 12,
+        "speed": 0
+       }
+      }
+     },
+     {
+      "id": "f4",
+      "extends": "f3",
+      "links": {
+       "to_body": {
+        "pts": [
+         [
+          780,
+          430
+         ],
+         [
+          1000,
+          392
+         ],
+         [
+          1250,
+          470
+         ]
+        ],
+        "color": "warm",
+        "width": 12,
+        "speed": 0
+       }
+      }
+     },
+     {
+      "id": "f5",
+      "extends": "f4",
+      "links": {
+       "back": {
+        "pts": [
+         [
+          1260,
+          560
+         ],
+         [
+          1170,
+          660
+         ],
+         [
+          1036,
+          690
+         ]
+        ],
+        "color": "cool",
+        "width": 12,
+        "speed": 0
+       }
+      }
+     },
+     {
+      "id": "f6",
+      "extends": "f5",
+      "links": {
+       "to_body": {
+        "width": 6,
+        "speed": 0,
+        "opacity": 0.85
+       },
+       "back": {
+        "width": 6,
+        "speed": 0,
+        "opacity": 0.85
+       }
+      }
+     }
+    ],
+    "marks": [
+     {
+      "id": "fish",
+      "kind": "picture",
+      "image": "mb_fish",
+      "x": 310,
+      "y": 120,
+      "w": 1300,
+      "h": 858
+     },
+     {
+      "id": "t_gills",
+      "kind": "text",
+      "text": "gills",
+      "x": 600,
+      "y": 240,
+      "size": 56,
+      "color": "accent",
+      "anchor": "middle",
+      "on": [
+       "fish"
+      ]
+     },
+     {
+      "id": "t_body",
+      "kind": "text",
+      "text": "body",
+      "x": 1120,
+      "y": 566,
+      "size": 54,
+      "color": "ink",
+      "anchor": "middle",
+      "on": [
+       "fish"
+      ]
+     }
+    ]
+   },
+   "narration": "Start with a fish. Its heart is a single pump with two rooms in a row: one collects blood, the next pushes it out. Blood goes to the gills for oxygen, then straight on to the body. One loop. But squeezing through the gills uses up the pressure, so blood reaches the body slowly.",
+   "events": [
+    {
+     "anchor_phrase": "Start with",
+     "action": "draw",
+     "target": "fish"
+    },
+    {
+     "anchor_phrase": "a single pump",
+     "action": "morph",
+     "target": "f1"
+    },
+    {
+     "anchor_phrase": "two rooms",
+     "action": "morph",
+     "target": "f2"
+    },
+    {
+     "anchor_phrase": "one collects",
+     "action": "emphasize",
+     "target": "fa"
+    },
+    {
+     "anchor_phrase": "the next pushes",
+     "action": "emphasize",
+     "target": "fv"
+    },
+    {
+     "anchor_phrase": "to the gills",
+     "action": "morph",
+     "target": "f3"
+    },
+    {
+     "anchor_phrase": "to the gills",
+     "action": "draw",
+     "target": "t_gills"
+    },
+    {
+     "anchor_phrase": "straight on",
+     "action": "morph",
+     "target": "f4"
+    },
+    {
+     "anchor_phrase": "straight on",
+     "action": "draw",
+     "target": "t_body"
+    },
+    {
+     "anchor_phrase": "One loop",
+     "action": "morph",
+     "target": "f5"
+    },
+    {
+     "anchor_phrase": "uses up the pressure",
+     "action": "morph",
+     "target": "f6"
+    }
+   ]
+  },
+  {
+   "id": "cp1_predict",
+   "purpose": "predict",
+   "visual_idea": "The learner proposes a fix.",
+   "template": "checkpoint",
+   "props": {
+    "prompt": "What would you change?",
+    "image": "mb_fish_panel",
+    "image_side": "left",
+    "marks": [
+     {
+      "id": "t_you1",
+      "kind": "text",
+      "text": "you: warm and busy",
+      "x": 930,
+      "y": 470,
+      "size": 68,
+      "color": "warm",
+      "anchor": "start"
+     }
+    ]
+   },
+   "narration": "Now, you are a warm, busy animal. You need oxygen fast. What would you change? Your body's answer: a second pump.",
+   "events": [
+    {
+     "anchor_phrase": "Now, you are",
+     "action": "show",
+     "target": "image"
+    },
+    {
+     "anchor_phrase": "What would you change",
+     "action": "show",
+     "target": "prompt"
+    },
+    {
+     "anchor_phrase": "What would you change",
+     "action": "show",
+     "target": "options"
+    },
+    {
+     "anchor_phrase": "a warm, busy",
+     "action": "draw",
+     "target": "t_you1"
+    },
+    {
+     "anchor_phrase": "What would you change",
+     "action": "erase",
+     "target": "t_you1"
+    }
+   ],
+   "checkpoint": {
+    "kind": "predict",
+    "options": [
+     {
+      "id": "bigger",
+      "text": "Bigger pump",
+      "why": "A bigger pump still has to push through the delicate gills first, so the pressure is still lost."
+     },
+     {
+      "id": "second",
+      "text": "Second pump"
+     },
+     {
+      "id": "faster",
+      "text": "Faster beat",
+      "why": "Beating faster helps a little, but the gills still use up the pressure before blood reaches the body."
+     }
+    ],
+    "correct": "second",
+    "resume_phrase": "Your body's answer",
+    "think_s": 2.3
+   }
+  },
+  {
+   "id": "s3_loops",
+   "purpose": "reveal",
+   "visual_idea": "Lungs close by, body far away: the pump splits and two loops appear, one visibly longer.",
+   "template": "morph_object",
+   "props": {
+    "continues": "s2_fish",
+    "states": [
+     {
+      "id": "h1",
+      "extends": "f6",
+      "parts": {
+       "fa": null,
+       "fv": null,
+       "pump": {
+        "x": 790,
+        "y": 560,
+        "w": 300,
+        "h": 320,
+        "r": 90,
+        "color": "cool",
+        "fill": 0.3,
+        "joins": [
+         "fa",
+         "fv"
+        ]
+       }
+      },
+      "links": {
+       "to_gills": null,
+       "to_body": null,
+       "back": null
+      }
+     },
+     {
+      "id": "h2",
+      "extends": "h1",
+      "links": {
+       "p_back": {
+        "pts": [
+         [
+          240,
+          420
+         ],
+         [
+          400,
+          250
+         ],
+         [
+          600,
+          220
+         ],
+         [
+          790,
+          384
+         ]
+        ],
+        "color": "warm",
+        "width": 10,
+        "speed": 0
+       }
+      }
+     },
+     {
+      "id": "h3",
+      "extends": "h2",
+      "parts": {
+       "pump": null,
+       "lung_pump": {
+        "x": 650,
+        "y": 560,
+        "w": 250,
+        "h": 490,
+        "r": 60,
+        "color": "cool",
+        "fill": 0.25,
+        "from": "pump"
+       },
+       "body_pump": {
+        "x": 930,
+        "y": 560,
+        "w": 250,
+        "h": 490,
+        "r": 60,
+        "color": "warm",
+        "fill": 0.25,
+        "from": "pump"
+       }
+      },
+      "links": {
+       "p_back": {
+        "pts": [
+         [
+          240,
+          420
+         ],
+         [
+          430,
+          210
+         ],
+         [
+          700,
+          160
+         ],
+         [
+          930,
+          296
+         ]
+        ],
+        "color": "warm",
+        "width": 10,
+        "speed": 0
+       },
+       "p_out": {
+        "pts": [
+         [
+          1076,
+          690
+         ],
+         [
+          1330,
+          706
+         ],
+         [
+          1590,
+          640
+         ]
+        ],
+        "color": "warm",
+        "width": 15,
+        "speed": 0
+       }
+      }
+     },
+     {
+      "id": "h4",
+      "extends": "h3",
+      "links": {
+       "p_in": {
+        "pts": [
+         [
+          1690,
+          330
+         ],
+         [
+          1440,
+          130
+         ],
+         [
+          1020,
+          92
+         ],
+         [
+          650,
+          296
+         ]
+        ],
+        "color": "cool",
+        "width": 10,
+        "speed": 0
+       },
+       "p_lung": {
+        "pts": [
+         [
+          504,
+          690
+         ],
+         [
+          440,
+          686
+         ],
+         [
+          372,
+          640
+         ]
+        ],
+        "color": "cool",
+        "width": 10,
+        "speed": 0
+       }
+      }
+     }
+    ],
+    "marks": [
+     {
+      "id": "lungs",
+      "kind": "picture",
+      "image": "mb_lungs",
+      "x": 100,
+      "y": 430,
+      "w": 280,
+      "h": 252
+     },
+     {
+      "id": "t_lungs",
+      "kind": "text",
+      "text": "lungs",
+      "x": 240,
+      "y": 750,
+      "size": 52,
+      "color": "ink",
+      "anchor": "middle",
+      "on": [
+       "lungs"
+      ]
+     },
+     {
+      "id": "person",
+      "kind": "picture",
+      "image": "mb_person",
+      "x": 1590,
+      "y": 320,
+      "w": 280,
+      "h": 540
+     },
+     {
+      "id": "t_bodyp",
+      "kind": "text",
+      "text": "body",
+      "x": 1730,
+      "y": 930,
+      "size": 52,
+      "color": "ink",
+      "anchor": "middle",
+      "on": [
+       "person"
+      ]
+     }
+    ]
+   },
+   "narration": "After the lungs, blood returns to the heart and gets pumped again. Two loops. A short, gentle one to the lungs. A long, powerful one to the body.",
+   "events": [
+    {
+     "anchor_phrase": "After the lungs",
+     "action": "erase",
+     "target": "fish"
+    },
+    {
+     "anchor_phrase": "After the lungs",
+     "action": "erase",
+     "target": "t_body"
+    },
+    {
+     "anchor_phrase": "After the lungs",
+     "action": "erase",
+     "target": "t_gills"
+    },
+    {
+     "anchor_phrase": "After the lungs",
+     "action": "morph",
+     "target": "h1"
+    },
+    {
+     "anchor_phrase": "After the lungs",
+     "action": "draw",
+     "target": "lungs"
+    },
+    {
+     "anchor_phrase": "After the lungs",
+     "action": "draw",
+     "target": "t_lungs"
+    },
+    {
+     "anchor_phrase": "returns to the heart",
+     "action": "morph",
+     "target": "h2"
+    },
+    {
+     "anchor_phrase": "pumped again",
+     "action": "morph",
+     "target": "h3"
+    },
+    {
+     "anchor_phrase": "pumped again",
+     "action": "draw",
+     "target": "person"
+    },
+    {
+     "anchor_phrase": "pumped again",
+     "action": "draw",
+     "target": "t_bodyp"
+    },
+    {
+     "anchor_phrase": "Two loops",
+     "action": "morph",
+     "target": "h4"
+    },
+    {
+     "anchor_phrase": "gentle one to",
+     "action": "emphasize",
+     "target": "lung_pump"
+    },
+    {
+     "anchor_phrase": "powerful one to",
+     "action": "emphasize",
+     "target": "body_pump"
+    }
+   ]
+  },
+  {
+   "id": "s4_chambers",
+   "purpose": "build",
+   "visual_idea": "Each pump splits into a named room to collect and a named room to push.",
+   "template": "morph_object",
+   "props": {
+    "continues": "s3_loops",
+    "states": [
+     {
+      "id": "c1",
+      "extends": "h4",
+      "parts": {
+       "lung_pump": null,
+       "body_pump": null,
+       "ra": {
+        "x": 650,
+        "y": 415,
+        "w": 260,
+        "h": 200,
+        "r": 50,
+        "color": "cool",
+        "fill": 0.25,
+        "doors": [
+         {
+          "side": "bottom",
+          "at": 0.5,
+          "size": 120
+         }
+        ],
+        "from": "lung_pump",
+        "label": "atrium",
+        "label_size": 42,
+        "label_dy": -52
+       },
+       "rv": {
+        "x": 650,
+        "y": 665,
+        "w": 260,
+        "h": 280,
+        "r": 56,
+        "color": "cool",
+        "fill": 0.25,
+        "doors": [
+         {
+          "side": "top",
+          "at": 0.5,
+          "size": 120
+         },
+         {
+          "side": "left",
+          "at": 0.589,
+          "size": 112
+         }
+        ],
+        "from": "lung_pump"
+       },
+       "la": {
+        "x": 930,
+        "y": 415,
+        "w": 260,
+        "h": 200,
+        "r": 50,
+        "color": "warm",
+        "fill": 0.25,
+        "doors": [
+         {
+          "side": "bottom",
+          "at": 0.5,
+          "size": 120
+         }
+        ],
+        "from": "body_pump",
+        "label": "atrium",
+        "label_size": 42,
+        "label_dy": -52
+       },
+       "lv": {
+        "x": 930,
+        "y": 665,
+        "w": 260,
+        "h": 280,
+        "r": 56,
+        "color": "warm",
+        "fill": 0.25,
+        "doors": [
+         {
+          "side": "top",
+          "at": 0.5,
+          "size": 120
+         },
+         {
+          "side": "right",
+          "at": 0.589,
+          "size": 112
+         }
+        ],
+        "from": "body_pump"
+       }
+      }
+     },
+     {
+      "id": "c2",
+      "extends": "c1",
+      "parts": {
+       "rv": {
+        "label": "ventricle",
+        "label_size": 42,
+        "label_dy": 88
+       },
+       "lv": {
+        "label": "ventricle",
+        "label_size": 42,
+        "label_dy": 88
+       }
+      }
+     }
+    ],
+    "marks": [
+     {
+      "id": "t_4",
+      "kind": "text",
+      "text": "4 chambers",
+      "x": 790,
+      "y": 960,
+      "size": 76,
+      "color": "accent",
+      "anchor": "middle"
+     }
+    ]
+   },
+   "narration": "Each loop needs two rooms, just like the fish: an atrium to collect blood, and a ventricle to push it out. Two loops, times two rooms. Four chambers.",
+   "events": [
+    {
+     "anchor_phrase": "Each loop needs",
+     "action": "emphasize",
+     "target": "lung_pump"
+    },
+    {
+     "anchor_phrase": "Each loop needs",
+     "action": "emphasize",
+     "target": "body_pump"
+    },
+    {
+     "anchor_phrase": "an atrium",
+     "action": "morph",
+     "target": "c1"
+    },
+    {
+     "anchor_phrase": "to collect blood",
+     "action": "emphasize",
+     "target": "ra"
+    },
+    {
+     "anchor_phrase": "to collect blood",
+     "action": "emphasize",
+     "target": "la"
+    },
+    {
+     "anchor_phrase": "a ventricle",
+     "action": "morph",
+     "target": "c2"
+    },
+    {
+     "anchor_phrase": "to push it out",
+     "action": "emphasize",
+     "target": "rv"
+    },
+    {
+     "anchor_phrase": "to push it out",
+     "action": "emphasize",
+     "target": "lv"
+    },
+    {
+     "anchor_phrase": "Four chambers",
+     "action": "draw",
+     "target": "t_4"
+    }
+   ]
+  },
+  {
+   "id": "s4b_drop",
+   "purpose": "trace",
+   "visual_idea": "One drop goes all the way round.",
+   "template": "morph_object",
+   "props": {
+    "continues": "s4_chambers",
+    "states": [
+     {
+      "id": "d1",
+      "extends": "c2",
+      "parts": {
+       "drop": {
+        "x": 1730,
+        "y": 470,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d2",
+      "extends": "d1",
+      "parts": {
+       "drop": {
+        "x": 1440,
+        "y": 134,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d3",
+      "extends": "d2",
+      "parts": {
+       "drop": {
+        "x": 1020,
+        "y": 96,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d4",
+      "extends": "d3",
+      "parts": {
+       "drop": {
+        "x": 650,
+        "y": 440,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d5",
+      "extends": "d4",
+      "parts": {
+       "drop": {
+        "x": 650,
+        "y": 660,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d6",
+      "extends": "d5",
+      "parts": {
+       "drop": {
+        "x": 240,
+        "y": 590,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d7",
+      "extends": "d6",
+      "parts": {
+       "drop": {
+        "x": 240,
+        "y": 590,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d8",
+      "extends": "d7",
+      "parts": {
+       "drop": {
+        "x": 430,
+        "y": 214,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d9",
+      "extends": "d8",
+      "parts": {
+       "drop": {
+        "x": 700,
+        "y": 164,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d10",
+      "extends": "d9",
+      "parts": {
+       "drop": {
+        "x": 820,
+        "y": 440,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d11",
+      "extends": "d10",
+      "parts": {
+       "drop": {
+        "x": 930,
+        "y": 660,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d12",
+      "extends": "d11",
+      "parts": {
+       "drop": {
+        "x": 1330,
+        "y": 704,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "d13",
+      "extends": "d12",
+      "parts": {
+       "drop": {
+        "x": 1700,
+        "y": 600,
+        "w": 62,
+        "h": 62,
+        "r": 31,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     }
+    ],
+    "marks": []
+   },
+   "narration": "Follow one drop of blood. It comes back from the body, and lands in the atrium. It drops to the ventricle, then out to the lungs. There it picks up oxygen. It crosses over to the other atrium, the other ventricle, and out to the whole body.",
+   "events": [
+    {
+     "anchor_phrase": "Follow one drop",
+     "action": "morph",
+     "target": "d1"
+    },
+    {
+     "anchor_phrase": "It comes back",
+     "action": "morph",
+     "target": "d2"
+    },
+    {
+     "anchor_phrase": "from the body",
+     "action": "morph",
+     "target": "d3"
+    },
+    {
+     "anchor_phrase": "lands in the atrium",
+     "action": "morph",
+     "target": "d4"
+    },
+    {
+     "anchor_phrase": "drops to the ventricle",
+     "action": "morph",
+     "target": "d5"
+    },
+    {
+     "anchor_phrase": "then out to the lungs",
+     "action": "morph",
+     "target": "d6"
+    },
+    {
+     "anchor_phrase": "picks up oxygen",
+     "action": "morph",
+     "target": "d7"
+    },
+    {
+     "anchor_phrase": "It crosses",
+     "action": "morph",
+     "target": "d8"
+    },
+    {
+     "anchor_phrase": "over to the",
+     "action": "morph",
+     "target": "d9"
+    },
+    {
+     "anchor_phrase": "the other atrium",
+     "action": "morph",
+     "target": "d10"
+    },
+    {
+     "anchor_phrase": "the other ventricle",
+     "action": "morph",
+     "target": "d11"
+    },
+    {
+     "anchor_phrase": "and out to",
+     "action": "morph",
+     "target": "d12"
+    },
+    {
+     "anchor_phrase": "whole body",
+     "action": "morph",
+     "target": "d13"
+    }
+   ]
+  },
+  {
+   "id": "s4c_valves",
+   "purpose": "mechanism",
+   "visual_idea": "Doors swing; both heart sounds are doors closing.",
+   "template": "morph_object",
+   "props": {
+    "continues": "s4b_drop",
+    "states": [
+     {
+      "id": "v1",
+      "extends": "c2",
+      "links": {
+       "p_lung": {
+        "speed": 0,
+        "opacity": 0.35
+       },
+       "p_out": {
+        "speed": 0,
+        "opacity": 0.35
+       },
+       "fa": {
+        "pts": [
+         [
+          650,
+          440
+         ],
+         [
+          650,
+          650
+         ]
+        ],
+        "color": "cool",
+        "width": 12,
+        "speed": 120
+       },
+       "fb": {
+        "pts": [
+         [
+          930,
+          440
+         ],
+         [
+          930,
+          650
+         ]
+        ],
+        "color": "warm",
+        "width": 12,
+        "speed": 120
+       }
+      }
+     },
+     {
+      "id": "v2",
+      "extends": "v1",
+      "parts": {
+       "rv": {
+        "fill": 0.52
+       },
+       "lv": {
+        "fill": 0.52
+       }
+      },
+      "links": {
+       "fa": null,
+       "fb": null
+      }
+     },
+     {
+      "id": "v3",
+      "extends": "v2",
+      "links": {
+       "p_lung": {
+        "speed": 260,
+        "opacity": 1
+       },
+       "p_out": {
+        "speed": 300,
+        "opacity": 1
+       }
+      }
+     },
+     {
+      "id": "v4",
+      "extends": "v3",
+      "parts": {
+       "rv": {
+        "fill": 0.25
+       },
+       "lv": {
+        "fill": 0.25
+       }
+      },
+      "links": {
+       "p_lung": {
+        "speed": 0,
+        "opacity": 0.35
+       },
+       "p_out": {
+        "speed": 0,
+        "opacity": 0.35
+       }
+      }
+     },
+     {
+      "id": "v5",
+      "extends": "v4",
+      "links": {
+       "fa": {
+        "pts": [
+         [
+          650,
+          440
+         ],
+         [
+          650,
+          650
+         ]
+        ],
+        "color": "cool",
+        "width": 12,
+        "speed": 120
+       },
+       "fb": {
+        "pts": [
+         [
+          930,
+          440
+         ],
+         [
+          930,
+          650
+         ]
+        ],
+        "color": "warm",
+        "width": 12,
+        "speed": 120
+       }
+      }
+     }
+    ],
+    "marks": [
+     {
+      "id": "il1",
+      "kind": "hinge",
+      "at": [
+       590,
+       522
+      ],
+      "length": 57,
+      "shut": 0,
+      "open": 64,
+      "start": "open",
+      "color": "accent",
+      "width": 12
+     },
+     {
+      "id": "il2",
+      "kind": "hinge",
+      "at": [
+       710,
+       522
+      ],
+      "length": 57,
+      "shut": 180,
+      "open": 116,
+      "start": "open",
+      "color": "accent",
+      "width": 12
+     },
+     {
+      "id": "ir1",
+      "kind": "hinge",
+      "at": [
+       870,
+       522
+      ],
+      "length": 57,
+      "shut": 0,
+      "open": 64,
+      "start": "open",
+      "color": "accent",
+      "width": 12
+     },
+     {
+      "id": "ir2",
+      "kind": "hinge",
+      "at": [
+       990,
+       522
+      ],
+      "length": 57,
+      "shut": 180,
+      "open": 116,
+      "start": "open",
+      "color": "accent",
+      "width": 12
+     },
+     {
+      "id": "ol1",
+      "kind": "hinge",
+      "at": [
+       520,
+       634
+      ],
+      "length": 53,
+      "shut": 90,
+      "open": 152,
+      "start": "shut",
+      "color": "accent",
+      "width": 12
+     },
+     {
+      "id": "ol2",
+      "kind": "hinge",
+      "at": [
+       520,
+       746
+      ],
+      "length": 53,
+      "shut": -90,
+      "open": -152,
+      "start": "shut",
+      "color": "accent",
+      "width": 12
+     },
+     {
+      "id": "or1",
+      "kind": "hinge",
+      "at": [
+       1060,
+       634
+      ],
+      "length": 53,
+      "shut": 90,
+      "open": 28,
+      "start": "shut",
+      "color": "accent",
+      "width": 12
+     },
+     {
+      "id": "or2",
+      "kind": "hinge",
+      "at": [
+       1060,
+       746
+      ],
+      "length": 53,
+      "shut": -90,
+      "open": -28,
+      "start": "shut",
+      "color": "accent",
+      "width": 12
+     },
+     {
+      "id": "t_lub",
+      "kind": "text",
+      "text": "lub",
+      "x": 650,
+      "y": 960,
+      "size": 84,
+      "color": "accent",
+      "anchor": "middle"
+     },
+     {
+      "id": "t_dub",
+      "kind": "text",
+      "text": "dub",
+      "x": 930,
+      "y": 960,
+      "size": 84,
+      "color": "accent",
+      "anchor": "middle"
+     }
+    ]
+   },
+   "narration": "What stops blood going backwards? Valves: one-way doors. The ventricles squeeze, and the doors behind them slam shut. Lub. Blood pushes out through the doors ahead. The ventricles relax, and those slam shut too. Dub. Your heartbeat is the sound of doors closing.",
+   "events": [
+    {
+     "anchor_phrase": "What stops",
+     "action": "morph",
+     "target": "v1"
+    },
+    {
+     "anchor_phrase": "Valves",
+     "action": "draw",
+     "target": "il1"
+    },
+    {
+     "anchor_phrase": "Valves",
+     "action": "draw",
+     "target": "il2"
+    },
+    {
+     "anchor_phrase": "Valves",
+     "action": "draw",
+     "target": "ir1"
+    },
+    {
+     "anchor_phrase": "Valves",
+     "action": "draw",
+     "target": "ir2"
+    },
+    {
+     "anchor_phrase": "Valves",
+     "action": "draw",
+     "target": "ol1"
+    },
+    {
+     "anchor_phrase": "Valves",
+     "action": "draw",
+     "target": "ol2"
+    },
+    {
+     "anchor_phrase": "Valves",
+     "action": "draw",
+     "target": "or1"
+    },
+    {
+     "anchor_phrase": "Valves",
+     "action": "draw",
+     "target": "or2"
+    },
+    {
+     "anchor_phrase": "ventricles squeeze",
+     "action": "morph",
+     "target": "v2"
+    },
+    {
+     "anchor_phrase": "the doors behind them",
+     "action": "swing",
+     "target": "il1"
+    },
+    {
+     "anchor_phrase": "the doors behind them",
+     "action": "swing",
+     "target": "il2"
+    },
+    {
+     "anchor_phrase": "the doors behind them",
+     "action": "swing",
+     "target": "ir1"
+    },
+    {
+     "anchor_phrase": "the doors behind them",
+     "action": "swing",
+     "target": "ir2"
+    },
+    {
+     "anchor_phrase": "Lub",
+     "action": "draw",
+     "target": "t_lub"
+    },
+    {
+     "anchor_phrase": "pushes out",
+     "action": "swing",
+     "target": "ol1"
+    },
+    {
+     "anchor_phrase": "pushes out",
+     "action": "swing",
+     "target": "ol2"
+    },
+    {
+     "anchor_phrase": "pushes out",
+     "action": "swing",
+     "target": "or1"
+    },
+    {
+     "anchor_phrase": "pushes out",
+     "action": "swing",
+     "target": "or2"
+    },
+    {
+     "anchor_phrase": "pushes out",
+     "action": "morph",
+     "target": "v3"
+    },
+    {
+     "anchor_phrase": "ventricles relax",
+     "action": "morph",
+     "target": "v4"
+    },
+    {
+     "anchor_phrase": "those slam",
+     "action": "swing",
+     "target": "ol1"
+    },
+    {
+     "anchor_phrase": "those slam",
+     "action": "swing",
+     "target": "ol2"
+    },
+    {
+     "anchor_phrase": "those slam",
+     "action": "swing",
+     "target": "or1"
+    },
+    {
+     "anchor_phrase": "those slam",
+     "action": "swing",
+     "target": "or2"
+    },
+    {
+     "anchor_phrase": "Dub",
+     "action": "draw",
+     "target": "t_dub"
+    },
+    {
+     "anchor_phrase": "Your heartbeat",
+     "action": "swing",
+     "target": "il1"
+    },
+    {
+     "anchor_phrase": "Your heartbeat",
+     "action": "swing",
+     "target": "il2"
+    },
+    {
+     "anchor_phrase": "Your heartbeat",
+     "action": "swing",
+     "target": "ir1"
+    },
+    {
+     "anchor_phrase": "Your heartbeat",
+     "action": "swing",
+     "target": "ir2"
+    },
+    {
+     "anchor_phrase": "Your heartbeat",
+     "action": "morph",
+     "target": "v5"
+    },
+    {
+     "anchor_phrase": "doors closing",
+     "action": "emphasize",
+     "target": "t_lub"
+    },
+    {
+     "anchor_phrase": "doors closing",
+     "action": "emphasize",
+     "target": "t_dub"
+    }
+   ]
+  },
+  {
+   "id": "s5_wall",
+   "purpose": "consolidate",
+   "visual_idea": "The wall separates the two kinds of blood.",
+   "template": "morph_object",
+   "props": {
+    "continues": "s4_chambers",
+    "states": [
+     {
+      "id": "w1",
+      "extends": "c2",
+      "parts": {
+       "ra": {
+        "x": 638
+       },
+       "rv": {
+        "x": 638
+       },
+       "la": {
+        "x": 942
+       },
+       "lv": {
+        "x": 942
+       },
+       "wall": {
+        "x": 790,
+        "y": 560,
+        "w": 28,
+        "h": 540,
+        "r": 14,
+        "color": "ink",
+        "fill": 0.95,
+        "stroke": 0
+       }
+      }
+     }
+    ],
+    "marks": [
+     {
+      "id": "t_poor",
+      "kind": "text",
+      "text": "oxygen-poor",
+      "x": 770,
+      "y": 900,
+      "size": 54,
+      "color": "cool",
+      "anchor": "end"
+     },
+     {
+      "id": "t_rich",
+      "kind": "text",
+      "text": "oxygen-rich",
+      "x": 812,
+      "y": 900,
+      "size": 54,
+      "color": "warm",
+      "anchor": "start"
+     }
+    ]
+   },
+   "narration": "A wall down the middle keeps oxygen-poor blood on one side, and oxygen-rich blood on the other. They never mix.",
+   "events": [
+    {
+     "anchor_phrase": "A wall down the middle",
+     "action": "morph",
+     "target": "w1"
+    },
+    {
+     "anchor_phrase": "oxygen-poor blood",
+     "action": "draw",
+     "target": "t_poor"
+    },
+    {
+     "anchor_phrase": "oxygen-poor blood",
+     "action": "emphasize",
+     "target": "ra"
+    },
+    {
+     "anchor_phrase": "oxygen-poor blood",
+     "action": "emphasize",
+     "target": "rv"
+    },
+    {
+     "anchor_phrase": "oxygen-rich blood",
+     "action": "draw",
+     "target": "t_rich"
+    },
+    {
+     "anchor_phrase": "oxygen-rich blood",
+     "action": "emphasize",
+     "target": "la"
+    },
+    {
+     "anchor_phrase": "oxygen-rich blood",
+     "action": "emphasize",
+     "target": "lv"
+    },
+    {
+     "anchor_phrase": "They never mix",
+     "action": "emphasize",
+     "target": "wall"
+    }
+   ]
+  },
+  {
+   "id": "cp_hole",
+   "purpose": "predict",
+   "visual_idea": "A hole in the wall; the mixing is shown only with the answer.",
+   "template": "checkpoint",
+   "props": {
+    "prompt": "What would happen?",
+    "image": "mb_hole",
+    "image_side": "left",
+    "reveal_image": "mb_hole_mix"
+   },
+   "narration": "Suppose that wall had a hole. What would happen? The blood would mix, and your heart would waste some of its effort.",
+   "events": [
+    {
+     "anchor_phrase": "Suppose that wall",
+     "action": "show",
+     "target": "image"
+    },
+    {
+     "anchor_phrase": "What would happen",
+     "action": "show",
+     "target": "prompt"
+    },
+    {
+     "anchor_phrase": "What would happen",
+     "action": "show",
+     "target": "options"
+    }
+   ],
+   "checkpoint": {
+    "kind": "predict",
+    "options": [
+     {
+      "id": "mixes",
+      "text": "Blood mixes"
+     },
+     {
+      "id": "stops",
+      "text": "Heart stops",
+      "why": "A heart with a small hole can keep beating. The trouble is that its two kinds of blood mix."
+     },
+     {
+      "id": "nothing",
+      "text": "Nothing",
+      "why": "The two sides push with different force, so blood would slip through the hole and mix."
+     }
+    ],
+    "correct": "mixes",
+    "resume_phrase": "The blood would mix",
+    "think_s": 2.3
+   }
+  },
+  {
+   "id": "s5b_frog",
+   "purpose": "contrast case",
+   "visual_idea": "A frog's one mixed ventricle, why it copes, and why you would not.",
+   "template": "morph_object",
+   "props": {
+    "continues": "s5_wall",
+    "states": [
+     {
+      "id": "g1",
+      "extends": "w1",
+      "parts": {
+       "wall": {
+        "x": 1240,
+        "y": 390,
+        "w": 24,
+        "h": 200,
+        "r": 12,
+        "color": "ink",
+        "fill": 0.95,
+        "stroke": 0
+       },
+       "ra": {
+        "x": 1112,
+        "y": 390,
+        "w": 232,
+        "h": 180,
+        "doors": [],
+        "label_dy": 0
+       },
+       "la": {
+        "x": 1368,
+        "y": 390,
+        "w": 232,
+        "h": 180,
+        "doors": [],
+        "label_dy": 0
+       },
+       "rv": null,
+       "lv": null,
+       "vent": {
+        "x": 1240,
+        "y": 640,
+        "w": 488,
+        "h": 280,
+        "r": 56,
+        "color": "muted",
+        "fill": 0.3,
+        "joins": [
+         "rv",
+         "lv"
+        ]
+       },
+       "k0": {
+        "x": 1040,
+        "y": 600,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k1": {
+        "x": 1100,
+        "y": 690,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k2": {
+        "x": 1170,
+        "y": 610,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k3": {
+        "x": 1310,
+        "y": 690,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k4": {
+        "x": 1380,
+        "y": 600,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k5": {
+        "x": 1440,
+        "y": 690,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       }
+      },
+      "links": {
+       "p_back": null,
+       "p_in": null,
+       "p_lung": null,
+       "p_out": null
+      }
+     },
+     {
+      "id": "g2",
+      "extends": "g1",
+      "parts": {
+       "k0": {
+        "x": 1300,
+        "y": 610,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k1": {
+        "x": 1430,
+        "y": 700,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k2": {
+        "x": 1110,
+        "y": 700,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k3": {
+        "x": 1030,
+        "y": 610,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k4": {
+        "x": 1210,
+        "y": 700,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k5": {
+        "x": 1390,
+        "y": 600,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "g3",
+      "extends": "g2",
+      "parts": {
+       "tube": {
+        "x": 1690,
+        "y": 570,
+        "w": 84,
+        "h": 440,
+        "r": 42,
+        "color": "muted",
+        "fill": 0.12
+       },
+       "merc": {
+        "x": 1690,
+        "y": 735,
+        "w": 52,
+        "h": 82,
+        "r": 26,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     },
+     {
+      "id": "g4",
+      "extends": "g3",
+      "parts": {
+       "k0": {
+        "x": 1040,
+        "y": 600,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k1": {
+        "x": 1100,
+        "y": 690,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k2": {
+        "x": 1170,
+        "y": 610,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k3": {
+        "x": 1310,
+        "y": 690,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k4": {
+        "x": 1380,
+        "y": 600,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k5": {
+        "x": 1440,
+        "y": 690,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       }
+      },
+      "links": {
+       "air1": {
+        "pts": [
+         [
+          120,
+          400
+         ],
+         [
+          150,
+          450
+         ],
+         [
+          212,
+          520
+         ]
+        ],
+        "color": "cool",
+        "width": 9,
+        "speed": 0
+       },
+       "air2": {
+        "pts": [
+         [
+          885,
+          400
+         ],
+         [
+          850,
+          450
+         ],
+         [
+          792,
+          520
+         ]
+        ],
+        "color": "cool",
+        "width": 9,
+        "speed": 0
+       }
+      }
+     },
+     {
+      "id": "g5",
+      "extends": "g4",
+      "parts": {
+       "merc": {
+        "y": 590,
+        "h": 372,
+        "color": "warm"
+       }
+      },
+      "links": {
+       "air1": null,
+       "air2": null
+      }
+     },
+     {
+      "id": "g6",
+      "extends": "g5",
+      "parts": {
+       "vent": null,
+       "rv2": {
+        "x": 1112,
+        "y": 640,
+        "w": 232,
+        "h": 280,
+        "r": 56,
+        "color": "cool",
+        "fill": 0.25,
+        "from": "vent"
+       },
+       "lv2": {
+        "x": 1368,
+        "y": 640,
+        "w": 232,
+        "h": 280,
+        "r": 56,
+        "color": "warm",
+        "fill": 0.25,
+        "from": "vent"
+       },
+       "wall": {
+        "y": 540,
+        "h": 500
+       },
+       "k0": {
+        "x": 1050,
+        "y": 610,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k1": {
+        "x": 1100,
+        "y": 700,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k2": {
+        "x": 1160,
+        "y": 610,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "cool",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k3": {
+        "x": 1320,
+        "y": 610,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k4": {
+        "x": 1430,
+        "y": 610,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       },
+       "k5": {
+        "x": 1380,
+        "y": 700,
+        "w": 36,
+        "h": 36,
+        "r": 18,
+        "color": "warm",
+        "fill": 1,
+        "stroke": 0
+       }
+      }
+     }
+    ],
+    "marks": [
+     {
+      "id": "frog",
+      "kind": "picture",
+      "image": "mb_frog",
+      "x": 110,
+      "y": 280,
+      "w": 780,
+      "h": 624
+     },
+     {
+      "id": "t_one",
+      "kind": "text",
+      "text": "1 ventricle",
+      "x": 1240,
+      "y": 880,
+      "size": 60,
+      "color": "ink",
+      "anchor": "middle"
+     },
+     {
+      "id": "me",
+      "kind": "picture",
+      "image": "mb_person",
+      "x": 360,
+      "y": 270,
+      "w": 350,
+      "h": 672
+     },
+     {
+      "id": "t_you",
+      "kind": "text",
+      "text": "you",
+      "x": 535,
+      "y": 220,
+      "size": 72,
+      "color": "accent",
+      "anchor": "middle"
+     }
+    ]
+   },
+   "narration": "A frog lives with something like this. Two atria, but only one ventricle, so some of its blood mixes. A frog gets away with it: it runs cool, and it breathes through its skin too. You run hot. You need the full wall.",
+   "events": [
+    {
+     "anchor_phrase": "A frog lives",
+     "action": "erase",
+     "target": "lungs"
+    },
+    {
+     "anchor_phrase": "A frog lives",
+     "action": "erase",
+     "target": "t_lungs"
+    },
+    {
+     "anchor_phrase": "A frog lives",
+     "action": "erase",
+     "target": "person"
+    },
+    {
+     "anchor_phrase": "A frog lives",
+     "action": "erase",
+     "target": "t_bodyp"
+    },
+    {
+     "anchor_phrase": "A frog lives",
+     "action": "morph",
+     "target": "g1"
+    },
+    {
+     "anchor_phrase": "lives with",
+     "action": "draw",
+     "target": "frog"
+    },
+    {
+     "anchor_phrase": "only one ventricle",
+     "action": "emphasize",
+     "target": "vent"
+    },
+    {
+     "anchor_phrase": "only one ventricle",
+     "action": "draw",
+     "target": "t_one"
+    },
+    {
+     "anchor_phrase": "blood mixes",
+     "action": "morph",
+     "target": "g2"
+    },
+    {
+     "anchor_phrase": "it runs cool",
+     "action": "morph",
+     "target": "g3"
+    },
+    {
+     "anchor_phrase": "breathes through",
+     "action": "morph",
+     "target": "g4"
+    },
+    {
+     "anchor_phrase": "You run hot",
+     "action": "erase",
+     "target": "frog"
+    },
+    {
+     "anchor_phrase": "You run hot",
+     "action": "morph",
+     "target": "g5"
+    },
+    {
+     "anchor_phrase": "You run hot",
+     "action": "draw",
+     "target": "me"
+    },
+    {
+     "anchor_phrase": "You run hot",
+     "action": "draw",
+     "target": "t_you"
+    },
+    {
+     "anchor_phrase": "You need",
+     "action": "erase",
+     "target": "t_one"
+    },
+    {
+     "anchor_phrase": "the full wall",
+     "action": "morph",
+     "target": "g6"
+    }
+   ]
+  },
+  {
+   "id": "cp2_quiz",
+   "purpose": "quiz",
+   "visual_idea": "Two loops of different length.",
+   "template": "checkpoint",
+   "props": {
+    "prompt": "Which wall is thicker?",
+    "image": "mb_loops",
+    "image_side": "left",
+    "marks": [
+     {
+      "id": "l_lungs",
+      "kind": "text",
+      "text": "lungs",
+      "x": 586,
+      "y": 240,
+      "size": 46,
+      "color": "ink",
+      "anchor": "start",
+      "on": [
+       "cp_image"
+      ]
+     },
+     {
+      "id": "l_body",
+      "kind": "text",
+      "text": "body",
+      "x": 700,
+      "y": 640,
+      "size": 46,
+      "color": "ink",
+      "anchor": "start",
+      "on": [
+       "cp_image"
+      ]
+     }
+    ]
+   },
+   "narration": "Quick check. Which pump needs the thicker wall? The body pump. It has much farther to push.",
+   "events": [
+    {
+     "anchor_phrase": "Quick check",
+     "action": "show",
+     "target": "image"
+    },
+    {
+     "anchor_phrase": "Which pump",
+     "action": "show",
+     "target": "prompt"
+    },
+    {
+     "anchor_phrase": "Which pump",
+     "action": "show",
+     "target": "options"
+    },
+    {
+     "anchor_phrase": "Quick check",
+     "action": "draw",
+     "target": "l_lungs"
+    },
+    {
+     "anchor_phrase": "Quick check",
+     "action": "draw",
+     "target": "l_body"
+    }
+   ],
+   "checkpoint": {
+    "kind": "quiz",
+    "options": [
+     {
+      "id": "lung",
+      "text": "Lung pump",
+      "why": "The lungs are right beside the heart, so that pump only needs a gentle push."
+     },
+     {
+      "id": "body",
+      "text": "Body pump"
+     },
+     {
+      "id": "same",
+      "text": "Same",
+      "why": "One loop is short and one is long, so the two pumps need different strength."
+     }
+    ],
+    "correct": "body",
+    "resume_phrase": "The body pump",
+    "think_s": 2.3
+   }
+  },
+  {
+   "id": "s6_thick",
+   "purpose": "answer",
+   "visual_idea": "The ventricle that feeds the long loop grows a thick wall.",
+   "template": "morph_object",
+   "props": {
+    "continues": "s5_wall",
+    "states": [
+     {
+      "id": "t1",
+      "extends": "w1",
+      "parts": {
+       "lv": {
+        "stroke": 30,
+        "fill": 0.34
+       }
+      }
+     }
+    ],
+    "marks": []
+   },
+   "narration": "So that ventricle has the thickest wall in your heart.",
+   "events": [
+    {
+     "anchor_phrase": "that ventricle",
+     "action": "emphasize",
+     "target": "lv"
+    },
+    {
+     "anchor_phrase": "the thickest wall",
+     "action": "morph",
+     "target": "t1"
+    }
+   ]
+  },
+  {
+   "id": "s6b_push",
+   "purpose": "quantify",
+   "visual_idea": "Two pressure columns drawn to scale, then equal volumes.",
+   "template": "morph_object",
+   "props": {
+    "continues": "s6_thick",
+    "states": [
+     {
+      "id": "p1",
+      "extends": "t1",
+      "parts": {
+       "ra": null,
+       "la": null,
+       "wall": null,
+       "g_l": {
+        "x": 640,
+        "y": 600,
+        "w": 220,
+        "h": 480,
+        "r": 30,
+        "color": "muted",
+        "fill": 0.08
+       },
+       "g_b": {
+        "x": 1140,
+        "y": 600,
+        "w": 220,
+        "h": 480,
+        "r": 30,
+        "color": "muted",
+        "fill": 0.08
+       },
+       "col_l": {
+        "x": 640,
+        "y": 824,
+        "w": 196,
+        "h": 20,
+        "r": 10,
+        "stroke": 4,
+        "fill": 0.6,
+        "color": "cool",
+        "from": "rv"
+       },
+       "col_b": {
+        "x": 1140,
+        "y": 824,
+        "w": 196,
+        "h": 20,
+        "r": 10,
+        "stroke": 4,
+        "fill": 0.6,
+        "color": "warm",
+        "from": "lv"
+       },
+       "rv": null,
+       "lv": null
+      },
+      "links": {
+       "p_back": null,
+       "p_in": null,
+       "p_lung": null,
+       "p_out": null
+      }
+     },
+     {
+      "id": "p2",
+      "extends": "p1",
+      "parts": {
+       "col_l": {
+        "y": 786,
+        "h": 100,
+        "r": 22
+       }
+      }
+     },
+     {
+      "id": "p3",
+      "extends": "p2",
+      "parts": {
+       "col_b": {
+        "y": 600,
+        "h": 468,
+        "r": 22
+       }
+      }
+     },
+     {
+      "id": "p3b",
+      "extends": "p3",
+      "parts": {
+       "g_l": null,
+       "g_b": null
+      }
+     },
+     {
+      "id": "p4",
+      "extends": "p3b",
+      "parts": {
+       "col_l": {
+        "y": 610,
+        "w": 270,
+        "h": 270,
+        "r": 135
+       },
+       "col_b": {
+        "y": 610,
+        "w": 270,
+        "h": 270,
+        "r": 135
+       }
+      }
+     }
+    ],
+    "marks": [
+     {
+      "id": "t_ls",
+      "kind": "text",
+      "text": "lung side",
+      "x": 640,
+      "y": 920,
+      "size": 52,
+      "color": "cool",
+      "anchor": "middle"
+     },
+     {
+      "id": "t_bs",
+      "kind": "text",
+      "text": "body side",
+      "x": 1140,
+      "y": 920,
+      "size": 52,
+      "color": "warm",
+      "anchor": "middle"
+     },
+     {
+      "id": "t_25",
+      "kind": "text",
+      "text": "25 mmHg",
+      "x": 640,
+      "y": 700,
+      "size": 46,
+      "color": "ink",
+      "anchor": "middle",
+      "on": [
+       "g_l"
+      ]
+     },
+     {
+      "id": "t_120",
+      "kind": "text",
+      "text": "120 mmHg",
+      "x": 1140,
+      "y": 320,
+      "size": 56,
+      "color": "ink",
+      "anchor": "middle"
+     }
+    ]
+   },
+   "narration": "How hard does each side push? The lung side reaches a pressure of about twenty-five. The body side, about one hundred and twenty. Yet both move the same amount of blood.",
+   "events": [
+    {
+     "anchor_phrase": "How hard",
+     "action": "morph",
+     "target": "p1"
+    },
+    {
+     "anchor_phrase": "How hard",
+     "action": "draw",
+     "target": "t_ls"
+    },
+    {
+     "anchor_phrase": "How hard",
+     "action": "draw",
+     "target": "t_bs"
+    },
+    {
+     "anchor_phrase": "The lung side",
+     "action": "emphasize",
+     "target": "g_l"
+    },
+    {
+     "anchor_phrase": "about twenty-five",
+     "action": "morph",
+     "target": "p2"
+    },
+    {
+     "anchor_phrase": "about twenty-five",
+     "action": "draw",
+     "target": "t_25"
+    },
+    {
+     "anchor_phrase": "The body side",
+     "action": "emphasize",
+     "target": "g_b"
+    },
+    {
+     "anchor_phrase": "about one hundred",
+     "action": "morph",
+     "target": "p3"
+    },
+    {
+     "anchor_phrase": "about one hundred",
+     "action": "draw",
+     "target": "t_120"
+    },
+    {
+     "anchor_phrase": "Yet both",
+     "action": "erase",
+     "target": "t_25"
+    },
+    {
+     "anchor_phrase": "Yet both",
+     "action": "erase",
+     "target": "t_120"
+    },
+    {
+     "anchor_phrase": "the same amount",
+     "action": "morph",
+     "target": "p4"
+    }
+   ]
+  },
+  {
+   "id": "s7_close",
+   "purpose": "close",
+   "visual_idea": "The opening question is answered.",
+   "template": "illustration",
+   "props": {
+    "image": "mb_hero",
+    "camera": {
+     "from": {
+      "cx": 960,
+      "cy": 540,
+      "zoom": 1
+     },
+     "to": {
+      "cx": 960,
+      "cy": 540,
+      "zoom": 1
+     }
+    },
+    "scrim": "left",
+    "marks": [
+     {
+      "id": "t_l",
+      "kind": "text",
+      "text": "2 loops",
+      "x": 200,
+      "y": 400,
+      "size": 84,
+      "color": "ink",
+      "anchor": "start"
+     },
+     {
+      "id": "t_r",
+      "kind": "text",
+      "text": "× 2 rooms",
+      "x": 200,
+      "y": 520,
+      "size": 84,
+      "color": "ink",
+      "anchor": "start"
+     },
+     {
+      "id": "u_sum",
+      "kind": "line",
+      "from": [
+       204,
+       566
+      ],
+      "to": [
+       640,
+       566
+      ],
+      "color": "muted",
+      "width": 5
+     },
+     {
+      "id": "t_c4",
+      "kind": "text",
+      "text": "4 chambers",
+      "x": 200,
+      "y": 680,
+      "size": 96,
+      "color": "accent",
+      "anchor": "start"
+     }
+    ]
+   },
+   "narration": "So, why four? Two loops, with two rooms each. Four chambers, one heartbeat.",
+   "events": [
+    {
+     "anchor_phrase": "Two loops",
+     "action": "draw",
+     "target": "t_l"
+    },
+    {
+     "anchor_phrase": "Two loops",
+     "action": "draw",
+     "target": "t_r"
+    },
+    {
+     "anchor_phrase": "Four chambers",
+     "action": "draw",
+     "target": "u_sum"
+    },
+    {
+     "anchor_phrase": "Four chambers",
+     "action": "draw",
+     "target": "t_c4"
+    }
+   ]
+  }
+ ]
+}

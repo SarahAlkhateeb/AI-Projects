@@ -1,0 +1,177 @@
+{
+ "teacher": "3b1b",
+ "video": "lesson.mp4",
+ "rows": {
+  "new_elements_per_min": {
+   "rendered": 7.41,
+   "teacher_median": 7.1,
+   "teacher_range": [
+    4.57,
+    7.31
+   ],
+   "in_range": false
+  },
+  "morphs_per_min": {
+   "rendered": 5.05,
+   "teacher_median": 4.36,
+   "teacher_range": [
+    3.16,
+    4.48
+   ],
+   "in_range": false
+  },
+  "morph_time_fraction": {
+   "rendered": 0.1571,
+   "teacher_median": 0.192,
+   "teacher_range": [
+    0.146,
+    0.353
+   ],
+   "in_range": true
+  },
+  "element_build_s_median": {
+   "rendered": 1.2,
+   "teacher_median": 1.2,
+   "teacher_range": [
+    1.2,
+    1.6
+   ],
+   "in_range": true
+  },
+  "build_time_fraction": {
+   "rendered": 0.2514,
+   "teacher_median": 0.319,
+   "teacher_range": [
+    0.258,
+    0.41
+   ],
+   "in_range": false
+  },
+  "ink_share_drawn": {
+   "rendered": 0.0067,
+   "teacher_median": 0.02,
+   "teacher_range": [
+    0.013,
+    0.098
+   ],
+   "in_range": false
+  },
+  "ink_share_animated": {
+   "rendered": 0.5356,
+   "teacher_median": 0.608,
+   "teacher_range": [
+    0.548,
+    0.645
+   ],
+   "in_range": false
+  },
+  "ink_share_pop": {
+   "rendered": 0.4576,
+   "teacher_median": 0.379,
+   "teacher_range": [
+    0.257,
+    0.431
+   ],
+   "in_range": false
+  },
+  "seconds_between_clears": {
+   "rendered": 11.6,
+   "teacher_median": 26.8,
+   "teacher_range": [
+    21.4,
+    39.6
+   ],
+   "in_range": false
+  },
+  "frozen_time_fraction_2s": {
+   "rendered": 0.1818,
+   "teacher_median": 0.204,
+   "teacher_range": [
+    0.151,
+    0.297
+   ],
+   "in_range": true
+  },
+  "frozen_hold_p95_s": {
+   "rendered": 3.05,
+   "teacher_median": 4.96,
+   "teacher_range": [
+    4.38,
+    5.51
+   ],
+   "in_range": false
+  },
+  "no_new_content_hold_p95_s": {
+   "rendered": 3.96,
+   "teacher_median": 6.77,
+   "teacher_range": [
+    5.4,
+    7.21
+   ],
+   "in_range": false
+  },
+  "small_mark_in_no_new_content": {
+   "rendered": 0.3861,
+   "teacher_median": 0.325,
+   "teacher_range": [
+    0.3,
+    0.388
+   ],
+   "in_range": true
+  },
+  "small_mark_near_spoken_text": {
+   "rendered": 0.4571,
+   "teacher_median": 0.295,
+   "teacher_range": [
+    0.267,
+    0.357
+   ],
+   "in_range": false
+  },
+  "small_mark_near_other_text": {
+   "rendered": 0.1262,
+   "teacher_median": 0.113,
+   "teacher_range": [
+    0.073,
+    0.124
+   ],
+   "in_range": false
+  },
+  "pen_switches_per_min": {
+   "rendered": 18.52,
+   "teacher_median": 10.32,
+   "teacher_range": [
+    8.82,
+    12.2
+   ],
+   "in_range": false
+  },
+  "onscreen_words_median": {
+   "rendered": 6.0,
+   "teacher_median": 3.0,
+   "teacher_range": [
+    3.0,
+    6.0
+   ],
+   "in_range": true
+  },
+  "wpm": {
+   "rendered": 136.3,
+   "teacher_median": 183.2,
+   "teacher_range": [
+    178.3,
+    184.9
+   ],
+   "in_range": false
+  },
+  "pause_s": {
+   "rendered": 0.7,
+   "teacher_median": 0.59,
+   "teacher_range": [
+    0.58,
+    0.6
+   ],
+   "in_range": false
+  }
+ }
+}

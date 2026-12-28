@@ -5,8 +5,9 @@
  */
 import { z } from "zod";
 import { CheckpointProps, DrawBoardProps, IllustrationProps, MorphObjectProps, SceneSpec, StylePack, TEMPLATE_ACTIONS, TEMPLATE_PROPS, issuesOf } from "./schema";
-import type { Checkpoint, Mark, Scene, SceneEvent, TemplateName } from "./schema";
+import type { Checkpoint, Mark, Role, Scene, SceneEvent, TemplateName } from "./schema";
 import { resolveStates, type Resolved } from "./morph";
+import { markStart, type PointerMeta } from "./pointer";
 
 export type Alignment = { characters: string[]; starts: number[]; ends: number[] };
 export type AudioMeta = { text: string; duration_s: number; src: string; alignment: Alignment; silences?: [number, number][] };
@@ -19,6 +20,10 @@ export type CompiledScene = Omit<Scene, "events"> & {
   /** Narration in short phrases with the frames they are spoken in. */
   captions: { from: number; to: number; text: string }[];
   cp?: Checkpoint & { pauseFrame: number; holdFrames: number; resumeFrame: number };
+  /** Only for packs with `behaviour.pointer`. */
+  pointer?: PointerMeta;
+  /** Only for packs with `behaviour.pen`: the pen in use when the scene starts (what a checkpoint is written with). */
+  pen?: Role;
 };
 export type Mode = "web" | "video";
 export type Compiled = {
@@ -102,6 +107,9 @@ export function validateSpec(rawSpec: unknown, rawPack: unknown, assets: Record<
   if (!ps.success || !pp.success) return { issues };
   const spec = ps.data; const pack = pp.data;
   for (const need of ["ink", "cool", "warm", "accent", "muted", "support"]) if (!pack.canvas.palette.some((p) => p.role === need)) issues.push(`style_pack: palette has no "${need}" role`);
+  const watch = pack.canvas.palette.find((p) => p.role === "watch");
+  if (watch && pack.canvas.palette.some((p) => p.role !== "watch" && p.hex.toLowerCase() === watch.hex.toLowerCase())) issues.push(`style_pack: "watch" (${watch.hex}) is also another role's colour, so it would not stand out`);
+  if (pack.behaviour?.pen?.colors.includes("watch")) issues.push(`style_pack: "watch" cannot be a pen colour`);
   const seen = new Set<string>();
   spec.scenes.forEach((sc, si) => {
     const W = `scene ${sc.id}`;
@@ -125,6 +133,8 @@ export function validateSpec(rawSpec: unknown, rawPack: unknown, assets: Record<
     for (const m of [...prior, ...marks]) { if (ids.has(m.id)) issues.push(`${W}: mark id "${m.id}" is used twice (including carried marks)`); ids.add(m.id); }
     let states: Record<string, Resolved> = {};
     if (sc.template === "morph_object") { const r = resolveStates(props.states, knownStates); states = r.states; issues.push(...r.issues.map((i) => `${W}: ${i}`)); }
+    const reserved = [...marks.filter((m) => m.color === "watch" || ("fill" in m && m.fill === "watch")).map((m) => m.id), ...Object.values(states).flatMap((s) => [...Object.entries(s.parts), ...Object.entries(s.links)].filter(([, v]) => v.color === "watch").map(([k]) => k))];
+    for (const id of new Set(reserved)) issues.push(`${W}: "${id}" uses the colour role "watch", which is reserved for emphasis events`);
     const partIds = new Set(Object.values(states).flatMap((s) => Object.keys(s.parts)));
     // events
     const allowed = TEMPLATE_ACTIONS[sc.template as TemplateName];
@@ -170,7 +180,9 @@ export function compileLesson(a: { id: string; packName: string; spec: SceneSpec
   const { spec, pack, audio, mode } = a; const fps = FPS; const lead = pack.rhythm.visual_lead_s;
   const head = Math.round(HEAD_S * fps); const tail = Math.round(pack.rhythm.pause_s * fps);
   let from = 0; let speech = 0; let nWords = 0; let nEvents = 0; let maxOff = 0;
-  const scenes: CompiledScene[] = spec.scenes.map((sc, si) => {
+  const rotate = pack.behaviour?.pen; let penIdx = 0; let penSince: number | null = null;
+  const scenes: CompiledScene[] = spec.scenes.map((sc0, si) => {
+    let sc = sc0;
     const au = audio[sc.id]; if (!au) throw new Error(`scene ${sc.id}: no audio. Run the tts step.`);
     const al = au.alignment; const joined = al.characters.join("");
     if (au.text !== sc.narration || joined !== sc.narration) throw new Error(`scene ${sc.id}: audio was generated for different text. Re-run the tts step.`);
@@ -206,10 +218,26 @@ export function compileLesson(a: { id: string; packName: string; spec: SceneSpec
     // whatever lands on the last words still gets time on screen before the cut
     const lastEvent = events.length ? events[events.length - 1].frame : 0;
     const duration = Math.max(head + audioFrames + hold + tail, lastEvent + Math.round(MIN_HOLD_S * fps));
+    const penNow = rotate?.colors[penIdx % rotate.colors.length];
+    if (rotate && (sc.props as any).marks) {
+      // one pen for everything drawn until its turn is over; it changes at the next element, never in the middle of one
+      const pen: Record<string, (typeof rotate.colors)[number]> = {};
+      for (const e of events) if (e.action === "draw") { const t = (from + e.frame) / fps; if (penSince === null) penSince = t; else if (t - penSince >= 60 / rotate.switches_per_min) { penIdx++; penSince = t; } pen[e.target] = rotate.colors[penIdx % rotate.colors.length]; }
+      sc = { ...sc, props: { ...sc.props, marks: ((sc.props as any).marks as Mark[]).map((m) => ({ ...m, color: pen[m.id] ?? m.color, ...("fill" in m && m.fill ? { fill: pen[m.id] ?? m.fill } : {}) })) } };
+    }
     const next = spec.scenes[si + 1]; const nextContinues = !!next && (next.props as any).continues === sc.id;
     const out: CompiledScene = { ...sc, from, duration, fadeIn: !(sc.props as any).continues || spec.scenes[si - 1]?.id !== (sc.props as any).continues, fadeOut: !nextContinues, audio: { src: au.src, segments }, events, captions: captions.map((c) => ({ ...c, to: Math.min(c.to, duration) })), cp };
+    if (penNow) out.pen = penNow;
+    if (pack.behaviour?.pointer) {
+      const words = [...sc.narration.matchAll(/\S+/g)].map((m) => ({ frame: capFrame(m.index), text: m[0] }));
+      const known = [...(chainOf(spec.scenes, sc) as any[]).flatMap((s) => s.props.marks ?? []), ...((sc.props as any).marks ?? [])] as Mark[];
+      const first = events.map((e) => known.find((m) => m.id === e.target)).find(Boolean);
+      const enter: [number, number] = sc.template === "checkpoint" ? [(sc.props as any).image_side === "right" ? 110 : 930, 268] : first ? markStart(first) : [960, 620];
+      out.pointer = { enter, exit: enter, words };
+    }
     from += duration; return out;
   });
+  scenes.forEach((s, i) => { const n = scenes[i + 1]?.pointer; if (s.pointer && n) s.pointer.exit = n.enter; });
   const total = from;
   return { id: a.id, title: spec.title, pack_name: a.packName, mode, fps, width: 1920, height: 1080, durationInFrames: total, pack, scenes, assets: a.assets,
     stats: { narration_words: nWords, speech_s: +speech.toFixed(2), wpm: Math.round(nWords / (speech / 60)), events: nEvents, events_per_min: +(nEvents / (total / fps / 60)).toFixed(1), max_event_offset_s: +maxOff.toFixed(3) } };

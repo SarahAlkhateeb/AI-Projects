@@ -14,7 +14,9 @@
     "samples_per_s": 2,
     "max_still_s": 4,
     "min_change": 0.0008,
-    "thin_after_s": 1
+    "thin_after_s": 1,
+    "pointer_max_still_s": 2,
+    "pointer_min_change": 0.00005
   },
   "frames_checked": 714,
   "exports": [

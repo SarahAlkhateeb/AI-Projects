@@ -9,7 +9,7 @@ import React, { useMemo } from "react";
 import { interpolateColors, useCurrentFrame } from "remotion";
 import { evolvePath } from "@remotion/paths";
 import { carriedMarks, carriedState } from "../v3/compile";
-import { MarkLayer, clamp01, smooth, useKit } from "../v3/kit";
+import { MarkLayer, clamp01, smooth, toWatch, useKit, watchAt } from "../v3/kit";
 import { blendStates, resolveStates, type Blend, type Resolved } from "../v3/morph";
 import type { Mark, MorphObjectProps } from "../v3/schema";
 import type { V3TemplateProps } from "./v3_types";
@@ -37,9 +37,9 @@ export const MorphObject: React.FC<V3TemplateProps> = ({ scene, chain }) => {
   const { states, start, morphs } = useMemo(() => {
     const c = carriedState(chain as any); const states = resolveStates(props.states, c.known).states;
     const ev = scene.events.filter((e) => e.action === "morph");
-    const morphs = ev.map((e, i) => ({ frame: e.frame, to: states[e.target], dur: Math.max(8, Math.min(MORPH_FRAMES, (ev[i + 1]?.frame ?? Infinity) - e.frame)) }));
+    const morphs = ev.map((e, i) => ({ frame: e.frame, to: states[e.target], dur: Math.max(8, Math.min(kit.buildFrames ?? MORPH_FRAMES, (ev[i + 1]?.frame ?? Infinity) - e.frame)) }));
     return { states, start: c.last, morphs };
-  }, [chain, props.states, scene.events]);
+  }, [chain, props.states, scene.events, kit.buildFrames]);
 
   // current blend
   let base: Resolved | null = start; let blend: Blend = start ? blendStates(null, start, 1) : { parts: [], links: [] };
@@ -59,6 +59,7 @@ export const MorphObject: React.FC<V3TemplateProps> = ({ scene, chain }) => {
   };
   const pulses = scene.events.filter((e) => e.action === "emphasize");
   const pulseOf = (id: string) => pulses.reduce((b, e) => Math.max(b, e.target === id && f >= e.frame && f < e.frame + PULSE ? Math.sin((Math.PI * (f - e.frame)) / PULSE) : 0), 0);
+  const litOf = (id: string) => (kit.watch ? watchAt(pulses.filter((e) => e.target === id).map((e) => e.frame), f) : 0);
   const col = (from: string, to: string, t: number) => (t >= 1 || from === to ? kit.hex(to as any) : interpolateColors(t, [0, 1], [kit.hex(from as any), kit.hex(to as any)]));
 
   const carried = useMemo(() => heldMarks(carriedMarks(chain as any)), [chain]);
@@ -79,14 +80,14 @@ export const MorphObject: React.FC<V3TemplateProps> = ({ scene, chain }) => {
         })}
         {blend.parts.map((p) => {
           if (p.opacity <= 0.01) return null;
-          const c = col(p.colorFrom, p.color, p.colorT); const k = pulseOf(p.id); const s = 1 + 0.06 * k;
+          const c = toWatch(kit, col(p.colorFrom, p.color, p.colorT), litOf(p.id)); const k = pulseOf(p.id); const s = 1 + 0.06 * k;
           const size = p.label_size ?? 46; const words = p.label && (p.labelOpacity ?? 1) > 0.01;
           const cut = p.doors?.length ? `cut_${scene.id}_${p.id}` : ""; const m = p.stroke + 4;
           return <g key={p.id}>{cut && <clipPath id={cut}><path clipRule="evenodd" d={`M ${p.x - p.w} ${p.y - p.h} h ${p.w * 2} v ${p.h * 2} h ${-p.w * 2} Z ` + p.doors!.map((q) => {
             const [x0, y0] = [p.x - p.w / 2, p.y - p.h / 2]; const flat = q.side === "top" || q.side === "bottom"; const cx = flat ? x0 + p.w * q.at : q.side === "left" ? x0 : x0 + p.w; const cy = flat ? (q.side === "top" ? y0 : y0 + p.h) : y0 + p.h * q.at;
             const w = flat ? q.size : m, h = flat ? m : q.size; return `M ${r1(cx - w / 2)} ${r1(cy - h / 2)} h ${r1(w)} v ${r1(h)} h ${r1(-w)} Z`; }).join(" ")} /></clipPath>}
             <rect clipPath={cut ? `url(#${cut})` : undefined} data-lm="block" data-lm-id={p.id} data-lm-p={r1(p.opacity)} x={r1(p.x - p.w / 2)} y={r1(p.y - p.h / 2)} width={r1(p.w)} height={r1(p.h)} rx={r1(Math.min(p.r, p.w / 2, p.h / 2))}
-            fill={c} fillOpacity={Math.min(1, p.fill + 0.25 * k)} stroke={c} strokeWidth={p.stroke + 5 * k} opacity={p.opacity}
+            fill={c} fillOpacity={Math.min(1, p.fill + (kit.watch ? 0 : 0.25 * k))} stroke={c} strokeWidth={p.stroke + 5 * k} opacity={p.opacity}
             transform={k > 0 ? `translate(${p.x} ${p.y}) scale(${s}) translate(${-p.x} ${-p.y})` : undefined} />
             {words && <text data-lm="text" data-lm-id={`${p.id}_label`} data-lm-words={p.label} data-lm-size={size} data-lm-on={p.id} data-lm-color={kit.hex("ink")} data-lm-p={r1(p.labelOpacity ?? 1)} data-lm-anim={p.opacity * (p.labelOpacity ?? 1) < 0.99 ? 1 : 0} x={r1(p.x)} y={r1(p.y + (p.label_dy ?? 0) + size * 0.34)} textAnchor="middle" fontFamily={kit.fontFamily} fontWeight={600} fontSize={size}
               fill={kit.hex("ink")} opacity={p.opacity * (p.labelOpacity ?? 1)} style={{ letterSpacing: "-0.01em", ...(kit.hideText ? { visibility: "hidden" as const } : {}) }}>{p.label}</text>}</g>;

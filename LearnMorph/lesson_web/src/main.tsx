@@ -14,6 +14,9 @@ const SKIP = "__skip";
 const READ_MS = 6000;
 const lesson: Compiled = JSON.parse(document.getElementById("lm-data")!.textContent!);
 const role = (r: string) => lesson.pack.canvas.palette.find((p) => p.role === r)?.hex ?? "#fff";
+/** A measured accent can be too dark for button text on the page background (4.5:1); then the everyday ink takes its place. */
+const luminance = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((n, c, i) => n + c * [0.2126, 0.7152, 0.0722][i], 0);
+const pageAccent = () => { const [a, b] = [role("accent"), lesson.pack.canvas.background].map(luminance).sort((x, y) => y - x); return lesson.pack.behaviour && (a + 0.05) / (b + 0.05) < 4.5 ? role("ink") : role("accent"); };
 const cps = lesson.scenes.filter((s) => s.cp);
 
 const App: React.FC = () => {
@@ -75,7 +78,7 @@ const App: React.FC = () => {
   const left = cps.filter((s) => answers[s.id] === undefined && s.from + s.cp!.pauseFrame > frame).length;
 
   return (
-    <div className="wrap" style={{ "--bg": lesson.pack.canvas.background, "--ink": role("ink"), "--muted": role("muted"), "--accent": role("accent"), "--support": role("support"), "--warm": role("warm") } as React.CSSProperties}>
+    <div className="wrap" style={{ "--bg": lesson.pack.canvas.background, "--ink": role("ink"), "--muted": role("muted"), "--accent": pageAccent(), "--support": role("support"), "--warm": role("warm") } as React.CSSProperties}>
       <h1>{lesson.title ?? "Lesson"}</h1>
       <p className="sub">{Math.floor(lesson.durationInFrames / lesson.fps)} seconds · {cps.length} questions along the way · sound on</p>
       <div className="stage">

@@ -6,21 +6,25 @@
  * Everything that reaches the screen carries data-lm-* attributes so the layout gate can measure it.
  */
 import React, { createContext, useContext, useMemo } from "react";
-import { Easing, Img, interpolate, useCurrentFrame } from "remotion";
+import { Easing, Img, interpolate, interpolateColors, useCurrentFrame } from "remotion";
 import { evolvePath, getLength, getPointAtLength, getSubpaths } from "@remotion/paths";
 import rough from "roughjs";
 import strokeFont from "./strokeFont.json";
 import type { Mark, Role, StylePack } from "./schema";
 import { FONT_CLEAN } from "./fonts";
+import { pointerTrack, type PointerMeta } from "./pointer";
 
 // ---------- kit (style pack -> rendering decisions)
-export type Kit = { pack: StylePack; hex: (r: Role) => string; bg: string; drawn: boolean; fontFamily: string; hideText: boolean; fps: number; assetUrl: (key: string) => string };
+export type Kit = { pack: StylePack; hex: (r: Role) => string; bg: string; drawn: boolean; fontFamily: string; hideText: boolean; fps: number; assetUrl: (key: string) => string; /** The reserved emphasis colour, if the pack has one. */ watch?: string; /** Frames one element takes to appear, if the pack says so. */ buildFrames?: number };
 export const KitCtx = createContext<Kit>(null as unknown as Kit);
 export const useKit = () => useContext(KitCtx);
 export function makeKit(pack: StylePack, fps: number, hideText = false, assetUrl: (key: string) => string = (k) => k): Kit {
   const map = Object.fromEntries(pack.canvas.palette.map((p) => [p.role, p.hex])) as Record<Role, string>;
-  return { pack, hex: (r) => map[r] ?? map.ink, bg: pack.canvas.background, drawn: pack.build.mode === "drawn_live", fontFamily: FONT_CLEAN, hideText, fps, assetUrl };
+  return { pack, hex: (r) => map[r] ?? map.ink, bg: pack.canvas.background, drawn: pack.build.mode === "drawn_live", fontFamily: FONT_CLEAN, hideText, fps, assetUrl, watch: map.watch, buildFrames: pack.behaviour?.element_build_s ? Math.round(pack.behaviour.element_build_s * fps) : undefined };
 }
+/** Where the scene sits in the lesson: needed by the resting pen, and by a board that is being scrolled (`dy`) under it. */
+export type SceneInfo = { from: number; pointer?: PointerMeta; secretUntil?: number; dy: number; penHidden: boolean };
+export const SceneInfoCtx = createContext<SceneInfo>({ from: 0, dy: 0, penHidden: false });
 
 export const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 export const smooth = (u: number) => { const t = clamp01(u); return t * t * (3 - 2 * t); };
@@ -128,13 +132,16 @@ export function buildTimeline(marks: Mark[], carried: Mark[], events: TimedEvent
   frames.forEach((F, gi) => {
     const group = draws.filter((e) => e.frame === F);
     if (F <= DONE / 2) { for (const e of group) tl[e.target] = { start: DONE, dur: 1, emph: [] }; return; }
+    const room = Math.min(frames[gi + 1] !== undefined ? frames[gi + 1] - 2 : Infinity, duration - REST_FRAMES) - F;
+    if (!kit.drawn && kit.buildFrames) { group.forEach((e, k) => { tl[e.target] = { start: F + k * 3, dur: Math.max(8, Math.min(kit.buildFrames!, room - k * 3, (e.until ?? Infinity) - F - k * 3)), emph: [] }; }); return; }
     if (!kit.drawn) { group.forEach((e, k) => { tl[e.target] = { start: F + k * 3, dur: CLEAN_FRAMES, emph: [] }; }); return; }
     for (const e of group) if (quick.has(e.target)) tl[e.target] = { start: F, dur: 8, emph: [] };
     const pen = group.filter((e) => !quick.has(e.target)); if (!pen.length) return;
     const natural = pen.map((e) => { const m = marks.find((q) => q.id === e.target)!; return Math.max(6, Math.round((geos[m.id].total / (m.kind === "text" ? WRITE_PX_PER_S : PEN_PX_PER_S)) * kit.fps)); });
     const until = Math.min(...pen.map((e) => e.until ?? Infinity));
     const avail = Math.max(8, Math.min(frames[gi + 1] !== undefined ? frames[gi + 1] - 2 : Infinity, duration - REST_FRAMES, until) - F);
-    const k = Math.min(1, avail / natural.reduce((a, b) => a + b, 0)); let at = F;
+    const sum = natural.reduce((a, b) => a + b, 0); // a pack with a measured build time slows or hurries the hand towards it, within reason
+    const want = kit.buildFrames ? Math.max(sum * 0.7, Math.min(sum * 3, kit.buildFrames)) : sum; const k = Math.min(want, avail) / sum; let at = F;
     pen.forEach((e, i) => { const d = Math.max(3, Math.round(natural[i] * k)); tl[e.target] = { start: at, dur: d, emph: [] }; at += d; });
   });
   for (const e of events) { const t = tl[e.target]; if (!t) continue; if (e.action === "erase") t.erase = e.frame; if (e.action === "emphasize") t.emph.push(e.frame); if (e.action === "swing") (t.swings ??= []).push(e.frame); }
@@ -149,6 +156,9 @@ function swingAt(m: Extract<Mark, { kind: "hinge" }>, swings: number[], f: numbe
   swings.forEach((s, i) => { if (f < s) return; const u = smooth((f - s + 1) / SWING_FRAMES); turn = i % 2 === 0 ? full * u : full * (1 - u); moving = u < 1; });
   return { turn, moving };
 }
+/** Watch colour: in over 6 frames, held for a second and a half, out over 12. */
+export const watchAt = (emph: number[], f: number) => emph.reduce((b, e) => Math.max(b, smooth((f - e) / 6) * smooth((e + 63 - f) / 12)), 0);
+export const toWatch = (kit: Kit, color: string, u: number) => (u <= 0 || !kit.watch ? color : u >= 1 ? kit.watch : interpolateColors(u, [0, 1], [color, kit.watch]));
 const emphAt = (emph: number[], f: number) => emph.reduce((b, e) => Math.max(b, f >= e && f < e + EMPH_FRAMES ? Math.sin((Math.PI * (f - e)) / EMPH_FRAMES) : 0), 0);
 
 /** Layer of marks on the 1920x1080 canvas. Pure function of the frame. */
@@ -160,13 +170,17 @@ export const MarkLayer: React.FC<{ marks: Mark[]; carried?: Mark[]; events: Time
   const quickSet = useMemo(() => new Set(quick ?? []), [(quick ?? []).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   const tl = useMemo(() => buildTimeline(marks, carried, events, duration, kit, geos, quickSet), [marks, carried, events, duration, kit, geos, quickSet]);
   const layerOpacity = fadeEnd ? interpolate(f, [duration - 9, duration - 1], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
+  const info = useContext(SceneInfoCtx); const resting = kit.pack.behaviour?.pointer && info.pointer && !info.penHidden ? info.pointer : null;
+  const trackKey = resting ? `${info.from}|${duration}|${all.map((m) => { const t = tl[m.id]; return t ? `${m.id},${t.start},${t.dur},${t.erase ?? ""}` : m.id; }).join(";")}` : "";
+  const track = useMemo(() => (resting ? pointerTrack({ from: info.from, duration, fps: kit.fps, share: kit.pack.behaviour!.pointer!.moving_share, meta: resting, secretUntil: info.secretUntil, marks: all, geos, tl, events, penDrawn: (m) => kit.drawn && !quickSet.has(m.id) && geos[m.id].strokes.length > 0, textWidth: (m) => (kit.drawn ? strokeTextWidth(m.text, m.size) : m.text.length * m.size * 0.54) }) : null), [trackKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const grow = kit.buildFrames ? smooth : easeOut; // a slow build needs an even start and finish
   // what the next scene keeps (pictures and their captions) must not dip when the rest fades
   const pics = new Set(all.filter((m) => m.kind === "picture").map((m) => m.id)); const endOp = (m: Mark) => (pics.has(m.id) || (m.kind === "text" && m.on.some((o) => pics.has(o))) ? 1 : layerOpacity);
   let pen: { x: number; y: number; color: string } | null = null; let penStart = -Infinity;
   const pictures = all.map((m) => {
     if (m.kind !== "picture") return null; const t = tl[m.id]; if (!t || f < t.start) return null;
     const raw = clamp01((f - t.start + 1) / t.dur); const erased = t.erase !== undefined ? clamp01((f - t.erase) / ERASE_FRAMES) : 0; if (erased >= 1) return null;
-    const p = easeOut(raw); const op = (1 - erased) * (kit.drawn ? 1 : p) * endOp(m);
+    const p = grow(raw); const op = (1 - erased) * (kit.drawn ? 1 : p) * endOp(m);
     return <div key={m.id} data-lm="image" data-lm-id={m.id} data-lm-p={r1(raw * (1 - erased))} data-lm-anim={raw < 1 || erased > 0 ? 1 : 0} style={{ position: "absolute", left: m.x, top: m.y, width: m.w, height: m.h, opacity: op,
       ...(kit.drawn ? { clipPath: `inset(0 ${(1 - raw) * 100}% 0 0)` } : { transform: `scale(${0.96 + 0.04 * p})` }) }}><Img src={kit.assetUrl(m.image)} style={{ width: "100%", height: "100%", objectFit: "contain" }} /></div>;
   });
@@ -174,25 +188,31 @@ export const MarkLayer: React.FC<{ marks: Mark[]; carried?: Mark[]; events: Time
     const t = tl[m.id]; if (m.kind === "picture" || !t || f < t.start) return null;
     const geo = geos[m.id]; const ov = override?.(m.id); const raw = clamp01((f - t.start + 1) / t.dur);
     const erased = t.erase !== undefined ? clamp01((f - t.erase) / ERASE_FRAMES) : 0; if (erased >= 1) return null;
-    const opacity = (1 - erased) * (ov?.opacity ?? 1) * endOp(m); const bump = emphAt(t.emph, f); const sw = m.kind === "hinge" ? swingAt(m, t.swings ?? [], f) : null; const color = ov?.color ?? kit.hex(m.color);
-    const attrs: Record<string, string | number> = { "data-lm-id": m.id, "data-lm-p": r1(raw * (1 - erased)), "data-lm-anim": raw < 1 || erased > 0 || bump > 0 || sw?.moving ? 1 : 0, "data-lm-color": color, "data-lm-dim": ov?.opacity ?? 1, "data-lm-shape": m.kind };
+    const opacity = (1 - erased) * (ov?.opacity ?? 1) * endOp(m); const bump = resting ? 0 : emphAt(t.emph, f); /* a pack with a pointer points instead */ const lit = kit.watch ? watchAt(t.emph, f) : 0; const sw = m.kind === "hinge" ? swingAt(m, t.swings ?? [], f) : null; const color = toWatch(kit, ov?.color ?? kit.hex(m.color), lit);
+    const attrs: Record<string, string | number> = { "data-lm-id": m.id, "data-lm-p": r1(raw * (1 - erased)), "data-lm-anim": raw < 1 || erased > 0 || bump > 0 || (lit > 0 && lit < 1) || sw?.moving ? 1 : 0, "data-lm-color": color, "data-lm-dim": ov?.opacity ?? 1, "data-lm-shape": m.kind };
     if (m.kind === "text") Object.assign(attrs, { "data-lm": "text", "data-lm-words": m.text, "data-lm-size": kit.drawn ? r1(strokeEffectivePx(m.size)) : m.size, "data-lm-on": m.on.join(",") });
     else attrs["data-lm"] = "fill" in m && m.fill ? "block" : "stroke";
     const hidden = m.kind === "text" && kit.hideText ? { visibility: "hidden" as const } : {};
+    if (m.kind === "text" && !kit.drawn && kit.buildFrames) { // written on, letter by letter, over the pack's build time
+      const ls = [...m.text]; const at = raw * (ls.length + 2);
+      return <text key={m.id} {...attrs} x={m.x} y={m.y} textAnchor={m.anchor} fontFamily={kit.fontFamily} fontWeight={600} fontSize={m.size * (1 + 0.06 * bump)} fill={color} opacity={opacity} style={{ letterSpacing: "-0.01em", ...hidden }}>
+        {ls.map((c, i) => <tspan key={i} fillOpacity={clamp01((at - i) / 2)}>{c}</tspan>)}</text>;
+    }
     if (m.kind === "text" && !kit.drawn) {
-      const p = easeOut(raw);
+      const p = grow(raw);
       return <text key={m.id} {...attrs} x={m.x} y={m.y + (1 - p) * 14} textAnchor={m.anchor} fontFamily={kit.fontFamily} fontWeight={600} fontSize={m.size * (1 + 0.06 * bump)}
         fill={color} opacity={p * opacity} style={{ letterSpacing: "-0.01em", ...hidden }}>{m.text}</text>;
     }
     const wMul = 1 + 0.8 * bump; let body: React.ReactNode;
+    const paint = (c: string) => toWatch(kit, c, lit);
     if (!kit.drawn) {
-      const p = easeOut(raw);
-      body = <>{geo.fill && <path d={geo.fill.d} fill={geo.fill.color} fillOpacity={0.2 * p} stroke="none" />}
-        {geo.strokes.map((s, i) => <path key={i} d={s.d} fill="none" stroke={s.color} strokeWidth={s.width * wMul} strokeLinecap="round" strokeLinejoin="round" {...(p < 1 ? evolvePath(p, s.d) : {})} />)}</>;
+      const p = grow(raw);
+      body = <>{geo.fill && <path d={geo.fill.d} fill={paint(geo.fill.color)} fillOpacity={0.2 * p} stroke="none" />}
+        {geo.strokes.map((s, i) => <path key={i} d={s.d} fill="none" stroke={paint(s.color)} strokeWidth={s.width * wMul} strokeLinecap="round" strokeLinejoin="round" {...(p < 1 ? evolvePath(p, s.d) : {})} />)}</>;
     } else if (raw >= 1 || quickSet.has(m.id)) {
       // finished: merge strokes that share a look into one path
       const groups = new Map<string, Stroke[]>(); for (const s of geo.strokes) { const k = `${s.color}|${s.width}|${s.opacity}`; groups.set(k, [...(groups.get(k) ?? []), s]); }
-      body = [...groups.entries()].map(([k, ss]) => <path key={k} d={ss.map((s) => s.d).join(" ")} fill="none" stroke={ss[0].color} strokeOpacity={ss[0].opacity} strokeWidth={ss[0].width * wMul} strokeLinecap="round" strokeLinejoin="round" />);
+      body = [...groups.entries()].map(([k, ss]) => <path key={k} d={ss.map((s) => s.d).join(" ")} fill="none" stroke={paint(ss[0].color)} strokeOpacity={ss[0].opacity} strokeWidth={ss[0].width * wMul} strokeLinecap="round" strokeLinejoin="round" />);
     } else {
       const drawnLen = raw * geo.total; let acc = 0;
       body = geo.strokes.map((s, i) => {
@@ -203,14 +223,20 @@ export const MarkLayer: React.FC<{ marks: Mark[]; carried?: Mark[]; events: Time
     }
     return <g key={m.id} {...attrs} transform={sw && m.kind === "hinge" ? `rotate(${r1(sw.turn)} ${m.at[0]} ${m.at[1]})` : undefined} opacity={opacity * (kit.drawn && quickSet.has(m.id) ? raw : 1)} style={hidden}>{body}</g>;
   });
+  if (!pen && track) {
+    const at = track[Math.min(f, track.length - 1)]; let last: Mark | undefined; let since = -Infinity;
+    for (const m of all) { const t = tl[m.id]; if (t && m.kind !== "picture" && t.start <= f && t.start >= since) { last = m; since = t.start; } }
+    pen = { x: at[0], y: at[1] - info.dy, color: kit.hex((last ?? marks[0])?.color ?? "ink") };
+  }
   const p = pen as { x: number; y: number; color: string } | null;
   return (<>
     {pictures}
     <svg width={1920} height={1080} viewBox="0 0 1920 1080" style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }}>
       {children}
       {nodes}
-      {p && <g><circle cx={p.x} cy={p.y} r={17} fill={p.color} opacity={0.22} /><circle cx={p.x} cy={p.y} r={6.5} fill={kit.hex("ink")} />
-        <path d={`M ${p.x + 5} ${p.y - 5} L ${p.x + 40} ${p.y - 46}`} stroke={p.color} strokeWidth={9} strokeLinecap="round" opacity={0.9} /></g>}
+      {p && <g {...(track ? { "data-lm": "pen", "data-lm-id": "pen" } : {})}><circle cx={p.x} cy={p.y} r={17} fill={p.color} opacity={0.22} /><circle cx={p.x} cy={p.y} r={6.5} fill={kit.hex("ink")} />
+        {/* a pen that stays on screen comes in from below, like a hand, so it does not cover the word it points at */}
+        <path d={track ? `M ${p.x + 5} ${p.y + 5} L ${p.x + 40} ${p.y + 46}` : `M ${p.x + 5} ${p.y - 5} L ${p.x + 40} ${p.y - 46}`} stroke={p.color} strokeWidth={9} strokeLinecap="round" opacity={0.9} /></g>}
     </svg>
   </>);
 };
