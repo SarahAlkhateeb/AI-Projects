@@ -52,7 +52,7 @@ const GateProbe: React.FC = () => {
             for (let l = 0; l <= L; l += 10) { const q = p.getPointAtLength(l).matrixTransform(m); pts!.push(X(q.x), Y(q.y)); } });
         }
         return { kind: ds.lm, id: ds.lmId, scene: el.closest<HTMLElement>("[data-lm-scene]")?.dataset.lmScene, shape: ds.lmShape, words: ds.lmWords, color: ds.lmColor, size: ds.lmSize ? Number(ds.lmSize) * scale : undefined, p: Number(ds.lmP ?? 1), anim: ds.lmAnim === "1",
-          on: ds.lmOn ? ds.lmOn.split(",") : [], dim: Number(ds.lmDim ?? 1), bleed: ds.lmBleed === "1", rect: [X(r.left), Y(r.top), Math.round(r.width * k), Math.round(r.height * k)], opacity: Math.round(opacity * 100) / 100, pts };
+          on: ds.lmOn ? ds.lmOn.split(",") : [], dim: Number(ds.lmDim ?? 1), bleed: ds.lmBleed === "1", lag: ds.lmLag?.split(",").map(Number), rect: [X(r.left), Y(r.top), Math.round(r.width * k), Math.round(r.height * k)], opacity: Math.round(opacity * 100) / 100, pts };
       });
       console.log("LMGATE " + JSON.stringify({ frame, els })); continueRender(handle);
     })));

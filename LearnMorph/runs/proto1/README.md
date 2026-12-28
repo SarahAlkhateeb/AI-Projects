@@ -56,6 +56,8 @@ A style pack may carry an optional `behaviour` block. A pack without it renders 
 
 A checkpoint in the scene spec may carry `write_s` (0-5): silence before the pause so that a `hand` pack can finish writing the question. Other packs ignore it.
 
+For a pack with `hand` the gate records `hand_lag` per scene (seconds): `finish`, how long after the next anchor something is still being drawn (fails above 2.2), and `start`, how long after its own anchor something is begun (recorded only; it grows when several things hang on one phrase). For every pack it fails if anything is still being drawn on the frame where a question pauses, because the web lesson freezes there.
+
 For a pack with `pointer` the gate also fails if the picture is completely still for more than 2 s, think pauses included.
 
 ```bash

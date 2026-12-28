@@ -15,6 +15,7 @@
     "max_still_s": 4,
     "min_change": 0.0008,
     "thin_after_s": 1,
+    "max_hand_lag_s": 2.2,
     "pointer_max_still_s": 2,
     "pointer_min_change": 5e-05
   },
@@ -28,6 +29,11 @@
         "s": 0.5,
         "scene": "a07_stop",
         "at_s": 89.1
+      },
+      "max_hand_lag": {
+        "s": 2,
+        "scene": "a01_scene",
+        "id": "ring_1"
       },
       "seconds": 166.3,
       "stats": {
@@ -49,6 +55,16 @@
           "id": "a01_scene",
           "template": "draw_board",
           "frames": 476,
+          "hand_lag": {
+            "finish": {
+              "s": 2,
+              "id": "ring_1"
+            },
+            "start": {
+              "s": 6.23,
+              "id": "a01_route"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -373,6 +389,16 @@
           "id": "a02_stop",
           "template": "checkpoint",
           "frames": 571,
+          "hand_lag": {
+            "finish": {
+              "s": 1.13,
+              "id": "cp_image"
+            },
+            "start": {
+              "s": 1.67,
+              "id": "optt_c"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -831,6 +857,16 @@
           "id": "a03_scene",
           "template": "draw_board",
           "frames": 263,
+          "hand_lag": {
+            "finish": {
+              "s": 0.93,
+              "id": "a03_years"
+            },
+            "start": {
+              "s": 3.5,
+              "id": "a03_elder_5"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -1064,6 +1100,16 @@
           "id": "a04_scene",
           "template": "draw_board",
           "frames": 215,
+          "hand_lag": {
+            "finish": {
+              "s": 1.37,
+              "id": "a04_memory"
+            },
+            "start": {
+              "s": 2.33,
+              "id": "a04_spots"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -1292,6 +1338,16 @@
           "id": "a05_scene",
           "template": "draw_board",
           "frames": 321,
+          "hand_lag": {
+            "finish": {
+              "s": 0,
+              "id": "a05_head"
+            },
+            "start": {
+              "s": 6.67,
+              "id": "a05_q"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -1637,6 +1693,16 @@
           "id": "a06_scene",
           "template": "draw_board",
           "frames": 563,
+          "hand_lag": {
+            "finish": {
+              "s": 2,
+              "id": "a06_kid2_3"
+            },
+            "start": {
+              "s": 3.93,
+              "id": "a06_t_virus"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -2026,6 +2092,16 @@
           "id": "a07_stop",
           "template": "checkpoint",
           "frames": 358,
+          "hand_lag": {
+            "finish": {
+              "s": 1.17,
+              "id": "cp_image"
+            },
+            "start": {
+              "s": 1.17,
+              "id": "cp_prompt"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -2353,6 +2429,16 @@
           "id": "a08_scene",
           "template": "draw_board",
           "frames": 318,
+          "hand_lag": {
+            "finish": {
+              "s": 1.6,
+              "id": "a08_t_age"
+            },
+            "start": {
+              "s": 5.4,
+              "id": "a08_t_age"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -2625,6 +2711,16 @@
           "id": "a09_scene",
           "template": "draw_board",
           "frames": 313,
+          "hand_lag": {
+            "finish": {
+              "s": 0,
+              "id": "a09_zoom1"
+            },
+            "start": {
+              "s": 2.43,
+              "id": "a09_t_node"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -2895,6 +2991,16 @@
           "id": "a10_scene",
           "template": "draw_board",
           "frames": 428,
+          "hand_lag": {
+            "finish": {
+              "s": 1.97,
+              "id": "a10_node"
+            },
+            "start": {
+              "s": 3.6,
+              "id": "a10_r3"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -3216,6 +3322,16 @@
           "id": "a11_scene",
           "template": "draw_board",
           "frames": 385,
+          "hand_lag": {
+            "finish": {
+              "s": 0,
+              "id": "a11_square"
+            },
+            "start": {
+              "s": 1.13,
+              "id": "a11_receptors"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -3543,6 +3659,16 @@
           "id": "a12_scene",
           "template": "draw_board",
           "frames": 508,
+          "hand_lag": {
+            "finish": {
+              "s": 1.1,
+              "id": "a12_col8"
+            },
+            "start": {
+              "s": 3.37,
+              "id": "a12_col8"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -4003,6 +4129,16 @@
           "id": "a13_scene",
           "template": "draw_board",
           "frames": 270,
+          "hand_lag": {
+            "finish": {
+              "s": 1.07,
+              "id": "a13_t_million"
+            },
+            "start": {
+              "s": 1.5,
+              "id": "a13_t_million"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -4273,6 +4409,11 @@
         "scene": "a02_stop",
         "at_s": 29.1
       },
+      "max_hand_lag": {
+        "s": 2,
+        "scene": "a01_scene",
+        "id": "ring_1"
+      },
       "seconds": 159.3,
       "stats": {
         "narration_words": 415,
@@ -4293,6 +4434,16 @@
           "id": "a01_scene",
           "template": "draw_board",
           "frames": 476,
+          "hand_lag": {
+            "finish": {
+              "s": 2,
+              "id": "ring_1"
+            },
+            "start": {
+              "s": 6.23,
+              "id": "a01_route"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -4617,6 +4768,16 @@
           "id": "a02_stop",
           "template": "checkpoint",
           "frames": 466,
+          "hand_lag": {
+            "finish": {
+              "s": 1.13,
+              "id": "cp_image"
+            },
+            "start": {
+              "s": 1.67,
+              "id": "optt_c"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -4970,6 +5131,16 @@
           "id": "a03_scene",
           "template": "draw_board",
           "frames": 263,
+          "hand_lag": {
+            "finish": {
+              "s": 0.93,
+              "id": "a03_years"
+            },
+            "start": {
+              "s": 3.5,
+              "id": "a03_elder_5"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -5203,6 +5374,16 @@
           "id": "a04_scene",
           "template": "draw_board",
           "frames": 215,
+          "hand_lag": {
+            "finish": {
+              "s": 1.37,
+              "id": "a04_memory"
+            },
+            "start": {
+              "s": 2.33,
+              "id": "a04_spots"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -5431,6 +5612,16 @@
           "id": "a05_scene",
           "template": "draw_board",
           "frames": 321,
+          "hand_lag": {
+            "finish": {
+              "s": 0,
+              "id": "a05_head"
+            },
+            "start": {
+              "s": 6.67,
+              "id": "a05_q"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -5776,6 +5967,16 @@
           "id": "a06_scene",
           "template": "draw_board",
           "frames": 563,
+          "hand_lag": {
+            "finish": {
+              "s": 2,
+              "id": "a06_kid2_3"
+            },
+            "start": {
+              "s": 3.93,
+              "id": "a06_t_virus"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -6165,6 +6366,16 @@
           "id": "a07_stop",
           "template": "checkpoint",
           "frames": 253,
+          "hand_lag": {
+            "finish": {
+              "s": 1.17,
+              "id": "cp_image"
+            },
+            "start": {
+              "s": 1.17,
+              "id": "cp_prompt"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -6252,7 +6463,7 @@
                 "Thicker skin"
               ],
               "pictures": 6,
-              "min_contrast": 7.5,
+              "min_contrast": 5.33,
               "min_font_px": 43.5
             },
             {
@@ -6387,6 +6598,16 @@
           "id": "a08_scene",
           "template": "draw_board",
           "frames": 318,
+          "hand_lag": {
+            "finish": {
+              "s": 1.6,
+              "id": "a08_t_age"
+            },
+            "start": {
+              "s": 5.4,
+              "id": "a08_t_age"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -6659,6 +6880,16 @@
           "id": "a09_scene",
           "template": "draw_board",
           "frames": 313,
+          "hand_lag": {
+            "finish": {
+              "s": 0,
+              "id": "a09_zoom1"
+            },
+            "start": {
+              "s": 2.43,
+              "id": "a09_t_node"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -6929,6 +7160,16 @@
           "id": "a10_scene",
           "template": "draw_board",
           "frames": 428,
+          "hand_lag": {
+            "finish": {
+              "s": 1.97,
+              "id": "a10_node"
+            },
+            "start": {
+              "s": 3.6,
+              "id": "a10_r3"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -7250,6 +7491,16 @@
           "id": "a11_scene",
           "template": "draw_board",
           "frames": 385,
+          "hand_lag": {
+            "finish": {
+              "s": 0,
+              "id": "a11_square"
+            },
+            "start": {
+              "s": 1.13,
+              "id": "a11_receptors"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -7577,6 +7828,16 @@
           "id": "a12_scene",
           "template": "draw_board",
           "frames": 508,
+          "hand_lag": {
+            "finish": {
+              "s": 1.1,
+              "id": "a12_col8"
+            },
+            "start": {
+              "s": 3.37,
+              "id": "a12_col8"
+            }
+          },
           "samples": [
             {
               "frame": 8,
@@ -8037,6 +8298,16 @@
           "id": "a13_scene",
           "template": "draw_board",
           "frames": 270,
+          "hand_lag": {
+            "finish": {
+              "s": 1.07,
+              "id": "a13_t_million"
+            },
+            "start": {
+              "s": 1.5,
+              "id": "a13_t_million"
+            }
+          },
           "samples": [
             {
               "frame": 8,

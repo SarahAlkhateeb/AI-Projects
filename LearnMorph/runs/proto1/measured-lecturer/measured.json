@@ -48,7 +48,7 @@
    "in_range": false
   },
   "ink_share_drawn": {
-   "rendered": 0.7746,
+   "rendered": 0.775,
    "teacher_median": 0.931,
    "teacher_range": [
     0.416,
@@ -57,7 +57,7 @@
    "in_range": true
   },
   "ink_share_animated": {
-   "rendered": 0.2254,
+   "rendered": 0.225,
    "teacher_median": 0.031,
    "teacher_range": [
     0.012,
@@ -120,7 +120,7 @@
    "in_range": true
   },
   "small_mark_near_spoken_text": {
-   "rendered": 0.5385,
+   "rendered": 0.5556,
    "teacher_median": 0.465,
    "teacher_range": [
     0.13,
@@ -129,7 +129,7 @@
    "in_range": true
   },
   "small_mark_near_other_text": {
-   "rendered": 0.1859,
+   "rendered": 0.216,
    "teacher_median": 0.118,
    "teacher_range": [
     0.087,

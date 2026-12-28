@@ -14,10 +14,11 @@
  *   empty        nothing on screen for more than 0.7 s at the start of a scene
  *   thin         more than 1 s into a scene, the only thing on screen is one line, or words alone
  *   frozen       more than 4 s of narration during which the picture does not change
- *   unfinished   something still being drawn when the scene ends
+ *   unfinished   something still being drawn when the scene ends or a question pauses
  *   anchor       an anchor phrase that is not verbatim (exactly once) in the narration
  *   spec         any schema error, unknown prop, missing asset or dangling target (nothing is rendered until these are fixed)
  *   sync         a visual event more than 0.3 s from its spoken anchor
+ *   lag          packs with behaviour.hand: the pen finishes something more than 2.2 s after the next thing is called for
  *   length       MP4 outside the target length (--length 120-180 by default; the short cut used 60-90)
  * Exit code 1 if anything fails. Report: runs/<run>/<pack>/gate_report.json
  */
@@ -32,11 +33,12 @@ import { openSession, type Session } from "./remotion";
 export const LIMITS = {
   safe_margin_px: 40, min_font_px: 28, contrast: 4.5, max_words: 12, max_event_offset_s: 0.3, max_empty_s: 0.7, min_s: 120, max_s: 180, samples_per_s: 2,
   max_still_s: 4, /** share of the canvas that must differ between two samples to count as a visual change */ min_change: 0.0008, thin_after_s: 1,
+  /** packs with behaviour.hand: the pen may run 2 s behind; a little more is rounding */ max_hand_lag_s: 2.2,
   /** packs with behaviour.pointer: the pen never stops for longer than this, think pauses included; the pen is tiny, so the bar for "changed" is lower */ pointer_max_still_s: 2, pointer_min_change: 0.00005,
 };
 const W = 1920, H = 1080, SCALE = 0.5;
 
-type El = { scene?: string; kind: "text" | "stroke" | "block" | "image" | "pen"; id: string; shape?: string; words?: string; color?: string; size?: number; p: number; anim: boolean; on: string[]; dim: number; bleed: boolean; rect: [number, number, number, number]; opacity: number; pts?: number[] };
+type El = { scene?: string; kind: "text" | "stroke" | "block" | "image" | "pen"; id: string; shape?: string; words?: string; color?: string; size?: number; p: number; anim: boolean; on: string[]; dim: number; bleed: boolean; /** hand packs: frames it starts after its anchor, frames it ends after the next anchor */ lag?: [number, number]; rect: [number, number, number, number]; opacity: number; pts?: number[] };
 type Failure = { scene: string; frame: number | null; check: string; detail: string };
 type Rect = [number, number, number, number];
 
@@ -101,6 +103,7 @@ function checkFrame(s: CompiledScene, frame: number, all: El[], png: PNG, isLast
   if (frame > LIMITS.thin_after_s * fps && !els.some((e) => e.bleed) && pics.filter((e) => e.opacity >= 0.3).length < 2 && !pics.some((e) => e.kind === "image" || e.kind === "block" || !["line", "arrow", "hinge"].includes(e.shape ?? "") && e.rect[2] * e.rect[3] > 60000))
     fail("thin", `only ${[...pics, ...texts].map((e) => e.id).join(", ") || "nothing"} on screen ${(frame / fps).toFixed(1)} s into the scene`);
   for (const e of pics) if (!e.bleed && !inside(e.rect, [0, 0, W, H])) fail("off_canvas", `${e.kind} ${e.id} ${R(e.rect)} leaves the canvas`);
+  if (s.cp && frame === s.cp.pauseFrame - 1) for (const e of shown) if (e.anim && e.p < 0.999) fail("unfinished", `${e.kind} ${e.id} is still being drawn (${Math.round(e.p * 100)}%) when the question pauses`); // the web lesson freezes here
   if (isLast) for (const e of shown) if (e.anim && e.p < 0.999) fail("unfinished", `${e.kind} ${e.id} is still being drawn (${Math.round(e.p * 100)}%) when the scene ends`);
 
   for (const t of texts) {
@@ -165,7 +168,7 @@ async function gateMode(sess: Session, run: string, pack: string, mode: "video" 
       const els = (JSON.parse(line.slice(7)).els as El[]);
       if (debug) { fs.mkdirSync(debug, { recursive: true }); fs.writeFileSync(path.join(debug, `${pack}_${mode}_${s.id}_${k}.png`), buffer); }
       const png = PNG.sync.read(buffer); const sig = els.filter((e) => e.kind === "text").map((e) => `${e.id}:${e.p}:${e.opacity}:${e.color}`).join("|");
-      return { s, lf, frame, png, sig, ...checkFrame(s, lf, els, png, last, compiled.fps) };
+      return { s, lf, frame, png, sig, lags: els.filter((e) => e.scene === s.id && e.lag).map((e) => ({ id: e.id, start: e.lag![0], end: e.lag![1] })), ...checkFrame(s, lf, els, png, last, compiled.fps) };
   });
   // stillness: how long the picture stays the same while someone is talking (the silent think-pause does not count)
   let stillFrom = 0; let longest = { s: 0, scene: "", at_s: 0 }; const reported = new Set<number>();
@@ -178,8 +181,18 @@ async function gateMode(sess: Session, run: string, pack: string, mode: "video" 
   });
   const seen = new Set<string>(); // the same fault on neighbouring samples is one failure
   for (const q of shots) for (const f of q.fails) { const key = `${f.scene}|${f.check}|${f.detail.replace(/[\d.]+(:1|%| s)|\[[^\]]*\]/g, "")}`; if (!seen.has(key)) { seen.add(key); failures.push(f); } }
-  for (const s of compiled.scenes) scenes.push({ id: s.id, template: s.template, frames: s.duration, samples: shots.filter((q) => q.s.id === s.id).map((q) => q.summary) });
-  return { mode, pass: failures.length === 0, frames_checked: shots.length, longest_still: longest, seconds: +(compiled.durationInFrames / compiled.fps).toFixed(1), stats: compiled.stats, checkpoints: compiled.scenes.filter((s) => s.cp).length, images_used: [...new Set(compiled.scenes.flatMap((s) => imageKeys(s.props)))], failures, scenes };
+  /** Hand packs: the worst delays of a scene, in seconds. `finish`: past the next anchor; `start`: past its own. */
+  const handLag = (id: string) => {
+    const all = shots.filter((q) => q.s.id === id).flatMap((q) => q.lags); if (!all.length) return undefined;
+    const worst = (k: "start" | "end") => { const w = all.reduce((a, b) => (b[k] > a[k] ? b : a)); return { s: +(w[k] / compiled.fps).toFixed(2), id: w.id }; }; return { finish: worst("end"), start: worst("start") };
+  };
+  let lag = { s: 0, scene: "", id: "" };
+  for (const s of compiled.scenes) {
+    const l = handLag(s.id); if (!l) continue; if (l.finish.s > lag.s) lag = { s: l.finish.s, scene: s.id, id: l.finish.id };
+    if (l.finish.s > LIMITS.max_hand_lag_s) failures.push({ scene: s.id, frame: null, check: "lag", detail: `${l.finish.id} is finished ${l.finish.s} s after the next anchor; allowed ${LIMITS.max_hand_lag_s} s` });
+  }
+  for (const s of compiled.scenes) scenes.push({ id: s.id, template: s.template, frames: s.duration, ...(compiled.pack.behaviour?.hand ? { hand_lag: handLag(s.id) ?? null } : {}), samples: shots.filter((q) => q.s.id === s.id).map((q) => q.summary) });
+  return { mode, pass: failures.length === 0, frames_checked: shots.length, longest_still: longest, ...(compiled.pack.behaviour?.hand ? { max_hand_lag: lag } : {}), seconds: +(compiled.durationInFrames / compiled.fps).toFixed(1), stats: compiled.stats, checkpoints: compiled.scenes.filter((s) => s.cp).length, images_used: [...new Set(compiled.scenes.flatMap((s) => imageKeys(s.props)))], failures, scenes };
 }
 
 async function main() {

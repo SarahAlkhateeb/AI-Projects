@@ -140,7 +140,7 @@ function geometry(m: Mark, kit: Kit, colorOverride?: string): Geo {
 // ---------- timeline: when each mark starts and how long its build takes
 /** `until`: the build must be finished by this frame (used before a checkpoint pause). */
 export type TimedEvent = { action: string; target: string; frame: number; until?: number };
-export type MarkTL = { start: number; dur: number; erase?: number; emph: number[]; swings?: number[] };
+export type MarkTL = { start: number; dur: number; erase?: number; emph: number[]; swings?: number[]; /** Hand packs: frames it starts after its own anchor, and finishes after the next one. */ lag?: [number, number] };
 const PEN_PX_PER_S = 1500; const WRITE_PX_PER_S = 1150; const CLEAN_FRAMES = 12; const DONE = -1e6;
 /** The pen is down at least this long before a scene ends, so the finished drawing is seen at rest. */
 const REST_FRAMES = 15;
@@ -160,7 +160,8 @@ function handTimeline(groups: { frame: number; items: { id: string; until: numbe
       const T = q.filter((o) => o.group === it.group).reduce((n, o) => n + o.len, 0) / v; const room = Math.min((groups[it.group + 1]?.frame ?? Infinity) - 2, ...q.filter((o) => o.group === it.group).map((o) => o.due)) - at;
       stretch = Math.max(1, Math.min(2.5, (kit.buildFrames ?? 0) / T, room / T));
     }
-    const d = Math.max(3, Math.floor((it.len / v) * stretch)); tl[it.id] = { start: Math.round(at), dur: d, emph: [] }; at = Math.round(at) + d;
+    const s0 = Math.round(at); const after = q.slice(i + 1).filter((o) => o.due <= it.due).length; // when hurried, every stroke still gets a frame before the deadline
+    const d = Math.max(1, Math.min(Math.max(v > 2 * base ? 1 : 3, Math.floor((it.len / v) * stretch)), it.due - s0 - after)); tl[it.id] = { start: s0, dur: d, emph: [], lag: [s0 - it.F, Math.max(0, s0 + d - (groups[it.group + 1]?.frame ?? Infinity))] }; at = s0 + d;
   });
 }
 
@@ -233,6 +234,7 @@ export const MarkLayer: React.FC<{ marks: Mark[]; carried?: Mark[]; events: Time
     const erased = t.erase !== undefined ? clamp01((f - t.erase) / ERASE_FRAMES) : 0; if (erased >= 1) return null;
     const opacity = (1 - erased) * (ov?.opacity ?? 1) * endOp(m); const bump = resting ? 0 : emphAt(t.emph, f); /* a pack with a pointer points instead */ const lit = kit.watch ? watchAt(t.emph, f) : 0; const sw = m.kind === "hinge" ? swingAt(m, t.swings ?? [], f) : null; const color = toWatch(kit, ov?.color ?? kit.hex(m.color), lit);
     const attrs: Record<string, string | number> = { "data-lm-id": m.id, "data-lm-p": r1(raw * (1 - erased)), "data-lm-anim": raw < 1 || erased > 0 || bump > 0 || (lit > 0 && lit < 1) || sw?.moving ? 1 : 0, "data-lm-color": color, "data-lm-dim": ov?.opacity ?? 1, "data-lm-shape": m.kind };
+    if (t.lag) attrs["data-lm-lag"] = t.lag.join(",");
     if (m.kind === "text") Object.assign(attrs, { "data-lm": "text", "data-lm-words": m.text, "data-lm-size": kit.drawn ? r1(strokeEffectivePx(m.size)) : m.size, "data-lm-on": m.on.join(",") });
     else if (m.kind === "picture") attrs["data-lm"] = "image";
     else attrs["data-lm"] = "fill" in m && m.fill ? "block" : "stroke";
