@@ -58,6 +58,10 @@ A checkpoint in the scene spec may carry `write_s` (0-5): silence before the pau
 
 For a pack with `hand` the gate records `hand_lag` per scene (seconds): `finish`, how long after the next anchor something is still being drawn (fails above 2.2), and `start`, how long after its own anchor something is begun (recorded only; it grows when several things hang on one phrase). For every pack it fails if anything is still being drawn on the frame where a question pauses, because the web lesson freezes there.
 
+A scene may carry `rest_at` (the id of one of its marks): in a pack with `pointer` the pen ends the scene there, from about a second before the cut. Without it the pen ends where the next scene starts drawing. Other packs ignore it.
+
+The gate fails (`cut`) when a picture's drawing is cut off by its own box, by more than 1 px. Photos and filled panels may be cropped. It cannot see a drawing that already runs off the edge inside its own SVG file.
+
 For a pack with `pointer` the gate also fails if the picture is completely still for more than 2 s, think pauses included.
 
 ```bash

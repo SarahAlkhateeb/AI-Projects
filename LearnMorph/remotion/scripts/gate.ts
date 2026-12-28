@@ -5,6 +5,7 @@
  * It renders two frames per second of every scene (plus the last one) with the real composition, reads back what is on screen (boxes, sizes, colours,
  * sampled stroke points) and the pixels behind every word, and fails on:
  *   off_canvas   text outside the safe area, or a box/stroke outside the canvas
+ *   cut          a picture whose drawing is cut off by its box (a crop, a zoom or a rounded corner); photos and filled panels may be cropped
  *   overflow     a label that does not fit inside the shape it sits on
  *   overlap      text over text, over a picture/block, or crossed by a line it is not declared "on"
  *   contrast     below 4.5:1, any size, against the actual pixels behind it
@@ -32,13 +33,13 @@ import { openSession, type Session } from "./remotion";
 
 export const LIMITS = {
   safe_margin_px: 40, min_font_px: 28, contrast: 4.5, max_words: 12, max_event_offset_s: 0.3, max_empty_s: 0.7, min_s: 120, max_s: 180, samples_per_s: 2,
-  max_still_s: 4, /** share of the canvas that must differ between two samples to count as a visual change */ min_change: 0.0008, thin_after_s: 1,
+  max_still_s: 4, /** share of the canvas that must differ between two samples to count as a visual change */ min_change: 0.0008, thin_after_s: 1, /** how far a drawing may reach past the edge of its box: antialiasing only */ max_cut_px: 1,
   /** packs with behaviour.hand: the pen may run 2 s behind; a little more is rounding */ max_hand_lag_s: 2.2,
   /** packs with behaviour.pointer: the pen never stops for longer than this, think pauses included; the pen is tiny, so the bar for "changed" is lower */ pointer_max_still_s: 2, pointer_min_change: 0.00005,
 };
 const W = 1920, H = 1080, SCALE = 0.5;
 
-type El = { scene?: string; kind: "text" | "stroke" | "block" | "image" | "pen"; id: string; shape?: string; words?: string; color?: string; size?: number; p: number; anim: boolean; on: string[]; dim: number; bleed: boolean; /** hand packs: frames it starts after its anchor, frames it ends after the next anchor */ lag?: [number, number]; rect: [number, number, number, number]; opacity: number; pts?: number[] };
+type El = { scene?: string; kind: "text" | "stroke" | "block" | "image" | "pen"; id: string; shape?: string; words?: string; color?: string; size?: number; p: number; anim: boolean; on: string[]; dim: number; bleed: boolean; /** hand packs: frames it starts after its anchor, frames it ends after the next anchor */ lag?: [number, number]; /** pictures: px of the drawing beyond its box, percent of it lost */ cut?: { px: number; share: number }; rect: [number, number, number, number]; opacity: number; pts?: number[] };
 type Failure = { scene: string; frame: number | null; check: string; detail: string };
 type Rect = [number, number, number, number];
 
@@ -103,6 +104,7 @@ function checkFrame(s: CompiledScene, frame: number, all: El[], png: PNG, isLast
   if (frame > LIMITS.thin_after_s * fps && !els.some((e) => e.bleed) && pics.filter((e) => e.opacity >= 0.3).length < 2 && !pics.some((e) => e.kind === "image" || e.kind === "block" || !["line", "arrow", "hinge"].includes(e.shape ?? "") && e.rect[2] * e.rect[3] > 60000))
     fail("thin", `only ${[...pics, ...texts].map((e) => e.id).join(", ") || "nothing"} on screen ${(frame / fps).toFixed(1)} s into the scene`);
   for (const e of pics) if (!e.bleed && !inside(e.rect, [0, 0, W, H])) fail("off_canvas", `${e.kind} ${e.id} ${R(e.rect)} leaves the canvas`);
+  for (const e of pics) if (e.cut && e.cut.px > LIMITS.max_cut_px) fail("cut", `${e.id} is cut off by its box: the drawing reaches ${e.cut.px} px past the edge (${e.cut.share}% of it is lost)`);
   if (s.cp && frame === s.cp.pauseFrame - 1) for (const e of shown) if (e.anim && e.p < 0.999) fail("unfinished", `${e.kind} ${e.id} is still being drawn (${Math.round(e.p * 100)}%) when the question pauses`); // the web lesson freezes here
   if (isLast) for (const e of shown) if (e.anim && e.p < 0.999) fail("unfinished", `${e.kind} ${e.id} is still being drawn (${Math.round(e.p * 100)}%) when the scene ends`);
 
@@ -180,7 +182,7 @@ async function gateMode(sess: Session, run: string, pack: string, mode: "video" 
     if (secs > maxStill && !reported.has(stillFrom)) { reported.add(stillFrom); failures.push({ scene: q.s.id, frame: q.lf, check: "frozen", detail: `nothing has moved since ${(stillFrom / compiled.fps).toFixed(1)} s` }); }
   });
   const seen = new Set<string>(); // the same fault on neighbouring samples is one failure
-  for (const q of shots) for (const f of q.fails) { const key = `${f.scene}|${f.check}|${f.detail.replace(/[\d.]+(:1|%| s)|\[[^\]]*\]/g, "")}`; if (!seen.has(key)) { seen.add(key); failures.push(f); } }
+  for (const q of shots) for (const f of q.fails) { const key = `${f.scene}|${f.check}|${f.detail.replace(/[\d.]+(:1|%| s| px past)|\[[^\]]*\]/g, "")}`; if (!seen.has(key)) { seen.add(key); failures.push(f); } }
   /** Hand packs: the worst delays of a scene, in seconds. `finish`: past the next anchor; `start`: past its own. */
   const handLag = (id: string) => {
     const all = shots.filter((q) => q.s.id === id).flatMap((q) => q.lags); if (!all.length) return undefined;

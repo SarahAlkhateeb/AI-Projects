@@ -8,6 +8,7 @@ caption. While a question is open the caption is the question, never the answer.
   (`remotion/src/v3/SceneLesson.tsx`), so the two exports cannot drift apart. No lesson content lives here.
 - `src/shell.css`: page styles; colours come from the style pack's palette.
 - `fonts/`: a local cache, not in git. The first build downloads the Outfit woff2 files here (so it needs a network) and inlines them into the page.
+- `src/no_google_fonts.ts`: replaces the Google Fonts loader in the page. The build stops if a Google Fonts address gets into the page.
 
 ## Fonts
 

@@ -7,10 +7,10 @@ import { getPointAtLength } from "@remotion/paths";
 import type { Mark } from "./schema";
 import type { Geo, MarkTL, TimedEvent } from "./kit";
 
-export type PointerMeta = { /** Pen position on the first and last frame, so it never jumps between scenes. */ enter: [number, number]; exit: [number, number]; words: { frame: number; text: string }[] };
+export type PointerMeta = { /** Pen position on the first and last frame, so it never jumps between scenes. */ enter: [number, number]; exit: [number, number]; /** The scene names the mark it ends on (`rest_at`): go there early enough to be seen resting. */ settle?: boolean; words: { frame: number; text: string }[] };
 type Pt = [number, number];
 
-const LOOK_AHEAD = 14, ARRIVE_EARLY = 8, CYCLE = 150, /** longest rest in frames: the gate allows 2 s */ MAX_REST = 45, /** frames a rest needs before it is seen as one */ LAG = 12, /** closer than this to where it is going, the pen has arrived */ NEAR = 60, TEXT_PX_S = 260, SHAPE_PX_S = 420, GAIN = 0.24, MAX_STEP = 75;
+const LOOK_AHEAD = 14, /** frames before the cut */ SETTLE = 30, ARRIVE_EARLY = 8, CYCLE = 150, /** longest rest in frames: the gate allows 2 s */ MAX_REST = 45, /** frames a rest needs before it is seen as one */ LAG = 12, /** closer than this to where it is going, the pen has arrived */ NEAR = 60, TEXT_PX_S = 260, SHAPE_PX_S = 420, GAIN = 0.24, MAX_STEP = 75;
 const STOP = new Set("the and for you your its this that then there with from into what why how one two has have some both each".split(" "));
 export const stem = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "").replace(/(?<=\w{3})s$/, "");
 
@@ -25,6 +25,8 @@ export function markStart(m: Mark): Pt {
     default: return [m.x, m.y];
   }
 }
+/** Where the pen ends a scene that names a mark to rest at. */
+export const restPoint = (m: Mark): Pt => (m.kind === "picture" ? [m.x + m.w / 2, m.y + m.h / 2] : markStart(m));
 const tip = (g: Geo, end: boolean): Pt | null => { const s = g.strokes[end ? g.strokes.length - 1 : 0]; const q = s && getPointAtLength(s.d, end ? s.len : 0); return q ? [q.x, q.y] : null; };
 
 /** The line the pen follows while pointing at a mark: under a word, along a shape. */
@@ -61,7 +63,7 @@ export function pointerTrack(a: { from: number; duration: number; fps: number; s
     const secret = (frame: number) => a.secretUntil !== undefined && f <= a.secretUntil && frame >= a.secretUntil; // <=: the web lesson stops on this very frame
     const next = spans.find((s) => s.start > f && s.start - f <= LOOK_AHEAD && !secret(s.start)); let goal: Pt = p;
     if (next) goal = tip(geos[next.id], false) ?? markStart(byId.get(next.id)!);
-    else if (f >= duration - LOOK_AHEAD) goal = meta.exit;
+    else if (f >= duration - (meta.settle ? SETTLE : LOOK_AHEAD)) goal = meta.exit;
     else {
       let t: { id: string } | undefined; for (const c of targets) if (c.frame - ARRIVE_EARLY <= f && !secret(c.frame) && visible(c.id, f)) t = c;
       const id = t?.id ?? ""; if (id !== cur) { cur = id; run = 0; }

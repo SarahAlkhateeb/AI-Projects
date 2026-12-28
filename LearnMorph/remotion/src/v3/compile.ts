@@ -7,7 +7,7 @@ import { z } from "zod";
 import { CheckpointProps, DrawBoardProps, IllustrationProps, MorphObjectProps, SceneSpec, StylePack, TEMPLATE_ACTIONS, TEMPLATE_PROPS, issuesOf } from "./schema";
 import type { Checkpoint, Mark, Role, Scene, SceneEvent, TemplateName } from "./schema";
 import { resolveStates, type Resolved } from "./morph";
-import { markStart, type PointerMeta } from "./pointer";
+import { markStart, restPoint, type PointerMeta } from "./pointer";
 import { makeKit, markGeometry, type Drawing } from "./kit";
 
 export type Alignment = { characters: string[]; starts: number[]; ends: number[] };
@@ -168,6 +168,8 @@ export function validateSpec(rawSpec: unknown, rawPack: unknown, assets: Record<
       }
     }
     for (const m of marks) if (!drawAt.has(m.id)) issues.push(`${W}: mark "${m.id}" has no draw event (every visual needs an anchor phrase)`);
+    if (sc.rest_at && !ids.has(sc.rest_at)) issues.push(`${W}: rest_at "${sc.rest_at}" is not a mark of this scene`);
+    else if (sc.rest_at && sc.events.some((e) => e.action === "erase" && e.target === sc.rest_at)) issues.push(`${W}: rest_at "${sc.rest_at}" is erased before the scene ends`);
     for (const m of marks) if (m.kind === "text") for (const o of m.on) if (!ids.has(o) && !partIds.has(o) && !(isCp && o === "cp_image")) issues.push(`${W}: text "${m.id}" is "on" unknown element "${o}"`);
     if (sc.checkpoint) {
       const cp = sc.checkpoint;
@@ -273,11 +275,12 @@ export function compileLesson(a: { id: string; packName: string; spec: SceneSpec
       const known = [...(chainOf(spec.scenes, sc) as any[]).flatMap((s) => s.props.marks ?? []), ...((sc.props as any).marks ?? [])] as Mark[];
       const first = events.map((e) => known.find((m) => m.id === e.target)).find(Boolean);
       const enter: [number, number] = sc.template === "checkpoint" ? [(sc.props as any).image_side === "right" ? 110 : 930, 268] : first ? markStart(first) : [960, 620];
-      out.pointer = { enter, exit: enter, words };
+      const rest = known.find((m) => m.id === sc.rest_at);
+      out.pointer = { enter, exit: rest ? restPoint(rest) : enter, ...(rest ? { settle: true } : {}), words };
     }
     from += duration; return out;
   });
-  scenes.forEach((s, i) => { const n = scenes[i + 1]?.pointer; if (s.pointer && n) s.pointer.exit = n.enter; });
+  scenes.forEach((s, i) => { const n = scenes[i + 1]?.pointer; if (s.pointer && n) { if (s.pointer.settle) n.enter = s.pointer.exit; else s.pointer.exit = n.enter; } });
   const total = from;
   return { id: a.id, title: spec.title, pack_name: a.packName, mode, fps, width: 1920, height: 1080, durationInFrames: total, pack, scenes, assets: a.assets, ...(pack.behaviour?.hand ? { drawings: a.drawings ?? {} } : {}),
     stats: { narration_words: nWords, speech_s: +speech.toFixed(2), wpm: Math.round(nWords / (speech / 60)), events: nEvents, events_per_min: +(nEvents / (total / fps / 60)).toFixed(1), max_event_offset_s: +maxOff.toFixed(3) } };

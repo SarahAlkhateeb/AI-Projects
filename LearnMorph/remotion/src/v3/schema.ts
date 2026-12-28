@@ -135,6 +135,8 @@ export const Scene = z.strictObject({
   narration: z.string().min(1),
   events: z.array(SceneEvent),
   checkpoint: Checkpoint.optional(),
+  /** Packs with `behaviour.pointer` only: the mark the resting pen ends the scene on. Default: on its way to where the next scene starts. */
+  rest_at: Id.optional(),
 });
 export type Scene = z.infer<typeof Scene>;
 /** `title` is an addition to the PLAN.md contract: the web lesson needs a heading and a tab title. */

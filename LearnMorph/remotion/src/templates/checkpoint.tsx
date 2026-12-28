@@ -72,15 +72,15 @@ export const CheckpointScene: React.FC<V3TemplateProps> = ({ scene, assetUrl, in
   };
 
   const imgOp = interpolate(f, [fImg, fImg + (kit.drawn ? 10 : kit.buildFrames ?? 10)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const zoom = interpolate(f, [0, scene.duration], [1.02, 1.09]);
+  const zoom = interpolate(f, [0, scene.duration], [0.94, 1]); // grows until it fills its box, never past it: whatever is drawn up to the edge stays whole
   const holdT = timed ? clamp01((f - cp.pauseFrame) / cp.holdFrames) : 0;
   const ringOp = timed ? interpolate(f, [cp.pauseFrame, cp.pauseFrame + 6, cp.resumeFrame - 9, cp.resumeFrame - 2], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
   const R = 26; const C = 2 * Math.PI * R;
   return (
     <div style={{ position: "absolute", inset: 0 }}>
       {!drawn && <div data-lm="image" data-lm-id="cp_image" data-lm-p={Math.round(imgOp * 10) / 10} style={{ position: "absolute", left: panel.x, top: panel.y, width: panel.w, height: panel.h, borderRadius: kit.drawn ? 4 : 30, overflow: "hidden", opacity: imgOp }}>
-        <Img src={assetUrl(props.image)} style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})` }} />
-        {props.reveal_image && k > 0 && <Img src={assetUrl(props.reveal_image)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})`, opacity: k }} />}
+        <Img src={assetUrl(props.image)} style={{ width: "100%", height: "100%", objectFit: "contain", transform: `scale(${zoom})` }} />
+        {props.reveal_image && k > 0 && <Img src={assetUrl(props.reveal_image)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain", transform: `scale(${zoom})`, opacity: k }} />}
       </div>}
       <MarkLayer marks={marks} events={events} duration={scene.duration} override={override} quick={quick}>
         {ringOp > 0 && <g opacity={ringOp} transform={`translate(${colX + 30} ${ty})`}>

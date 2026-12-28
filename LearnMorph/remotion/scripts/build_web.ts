@@ -32,7 +32,7 @@ async function main() {
   }
   const js = await build({
     entryPoints: [path.join(WEB, "src/main.tsx")], bundle: true, write: false, format: "iife", platform: "browser", target: "es2020", minify: true, legalComments: "none",
-    jsx: "automatic", nodePaths: [path.join(REMOTION_DIR, "node_modules")], define: { "process.env.NODE_ENV": '"production"' }, logLevel: "warning",
+    jsx: "automatic", nodePaths: [path.join(REMOTION_DIR, "node_modules")], alias: { "@remotion/google-fonts/Outfit": path.join(WEB, "src/no_google_fonts.ts") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "warning",
   });
   const code = js.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
   const css = fs.readFileSync(path.join(WEB, "src/shell.css"), "utf8");
@@ -58,6 +58,7 @@ ${code}
 </body>
 </html>
 `;
+  if (/fonts\.(gstatic|googleapis)\.com/.test(html)) throw new Error("the page mentions Google Fonts; it must carry its own fonts");
   const out = path.join(runDir(run), pack, "lesson.html"); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, html);
   writeJson(path.join(runDir(run), pack, "compiled.web.json"), compiled);
   const mb = (n: number) => (n / 1e6).toFixed(2);
