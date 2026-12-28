@@ -295,3 +295,44 @@ def test_e3_has_stronger_sentence_length_control_and_no_plan(lesson, monkeypatch
     monkeypatch.setattr(w, "Reranker", lambda t: type("R", (), {"rank": lambda self, x: (list(range(len(x))), x)})())
     run_main(monkeypatch, tmp_path, arm="E3")
     assert sent and all("SECRETFACT" not in u and "goal0" not in u and "[hook]" in u for u in sent)
+
+
+# ---- short lessons
+@pytest.fixture
+def short(monkeypatch):
+    for k, v in w.SHORT_SHAPE.items():
+        monkeypatch.setattr(w, k, v)
+
+
+def test_short_lesson_is_480_to_540_words_and_ends_on_a_statement(short):
+    text = lambda n, end=".": " ".join(["word"] * (n - 1)) + " end" + end  # noqa: E731
+    assert w.check_short(text(250), 0, "") == []
+    assert w.check_short(text(300), 0, "") == ["300 words, wanted 225-285"]
+    assert w.check_short(text(250), 1, text(250)) == []
+    assert w.check_short(text(200), 1, text(250)) == ["lesson is 450 words, wanted 480-540"]
+    assert w.check_short(text(250, "?"), 1, text(250)) == ["lesson ends on a question"]
+
+
+def test_short_targets_are_spread_over_the_whole_lesson(short):
+    real = {**REAL, "questions": 2.5}  # 1.3 questions in 510 words: one, not one per passage
+    assert "1 question(s)" in w.target_block(real, "C2", 0) and "0 question(s)" in w.target_block(real, "C2", 1)
+
+
+def test_brief_and_fact_rules_reach_the_planner_and_the_writer(short, corpus, monkeypatch):
+    sent = []
+    monkeypatch.setattr(w, "move_grammar", lambda t: {"mean_words_per_beat": 150, "beats": {"hook": {}},
+                                                      "lessons_open_with": {}, "lessons_end_with": {}})
+    monkeypatch.setattr(w, "ask", lambda s, u, *a, **k: sent.append(u) or {"facts": ["F1"], "passages": TWO})
+    brief = {"facts": ["BRIEFFACT"], "rules": ["BRIEFRULE"], "notes": {"t1": "NOTE1", "t2": "NOTE2"}}
+    got = w.make_plan("t1", "Topic", brief)
+    assert "BRIEFFACT" in sent[0] and "BRIEFRULE" in sent[0] and "NOTE1" in sent[0] and "NOTE2" not in sent[0]
+    user = w.build_user("Topic", got, 1, "EARLIER")
+    assert "BRIEFRULE" in user and "answer every question" in user
+
+
+def test_short_mode_asks_again_when_every_candidate_fails(short, monkeypatch):
+    good = " ".join(["word"] * 249) + " end."
+    monkeypatch.setattr(w, "ask", lambda s, u, m, i: good if i == 5 else "too short.")
+    ranker = type("R", (), {"rank": lambda self, x: (list(range(len(x))), [0] * len(x))})()
+    text, info = w.write_passage("s", "u", "m", [], 4, ranker, extra_check=lambda t: w.check_short(t, 0, ""))
+    assert text == good and len(info["candidates"]) == 8
