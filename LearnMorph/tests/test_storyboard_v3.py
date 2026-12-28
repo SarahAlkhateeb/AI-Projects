@@ -624,10 +624,11 @@ def test_board_plan(tmp_path, monkeypatch):
             assert b["row"] == b["scroll"] == 0 and "at" not in b  # a question never opens a board
     q = spots[3]
     assert q["row"] == 2 and q["scroll"] == 540 and q["at"] == [110, 540] and spots[2]["row"] == 1
-    for board in (1, 2):  # no view of two rows has more words than the gate allows, "Think" included
+    for board in (1, 2):  # no view of two rows has more teaching words than the gate allows; a question is counted apart
         mine = [(b, bool(s["checkpoint"])) for b, s in zip(spots, plan["scenes"], strict=True) if b["board"] == board]
         for row in range(max(b["row"] for b, _ in mine) + 1):
-            assert sum(b["words"] + stop for b, stop in mine if b["row"] in (row, row + 1)) <= sb.GATE_WORDS
+            assert sum(b["words"] for b, stop in mine if not stop and b["row"] in (row, row + 1)) <= sb.GATE_WORDS
+    assert all(3 <= b["words"] <= sb.SCENE_WORDS for b in spots if "at" not in b) and q["words"] == sb.QUESTION_WORDS
     assert sum(b["pen_s"] for b in spots) / sum(secs) <= 0.29
     for b in spots:
         drawn = [p for p in b.get("phrases", []) if p["do"] == "draw"]
@@ -674,7 +675,13 @@ def test_paced_plan_has_questions_without_pictures(tmp_path, monkeypatch):
         return " ".join(sb.check_plan(make_plan(**cp), sents, TEXT, 1, True))
     short = {"options": [{"id": i, "text": t, "why": "No."} for i, t in (("first", "One"), ("second", "Two"), ("third", "Three"))]}
     assert check(picture="", **short) == ""
-    assert "written on the board" in check(**short) and "at most 7" in check(picture="")
+    assert "written on the board" in check(**short)
+    assert sb.GATE_WORDS == 12 and sb.QUESTION_WORDS + 1 == 14 == sb.GATE_QUESTION_WORDS - 2  # read from the gate; "Think" is the one more
+
+    def options(n):
+        return {"options": [{"id": i, "text": " ".join(["ab"] * k), "why": "No."} for i, k in zip(("first", "second", "third"), n, strict=True)]}
+    assert check(picture="", **options((3, 3, 4))) == ""  # 3 + 10 words
+    assert "at most 13" in check(picture="", **options((3, 4, 4)))
     long = {"options": [{**o, "text": "abcdefghijklmnopqrstuvwx"} for o in short["options"]]}
     assert "the pen needs" in check(picture="", resume_phrase="floats in from", prompt_anchor="Now a", options_anchor="new shape", **long)
     ls = paced(tmp_path, monkeypatch)

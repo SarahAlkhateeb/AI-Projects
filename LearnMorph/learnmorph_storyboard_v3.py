@@ -2192,7 +2192,10 @@ def make_lesson(ls, plan, look=True):
 # --------------------------------------------------------------------------- drawing pace (off unless asked for)
 PACE_SHARE = 0.25  # share of a scene with the pen down to aim for; the limit is the top of the teacher's range
 MARK_GAP_S = 0.8  # strokes closer than this look like one (as in the profiler)
-QUESTION_WORDS, GATE_WORDS = 7, 12  # most words of a question on the board; most words in view, by the layout gate
+GATE_TS = (REMOTION / "scripts" / "gate.ts").read_text()
+GATE_WORDS, GATE_QUESTION_WORDS = (int(re.search(rf"\b{k}: (\d+)", GATE_TS)[1]) for k in ("max_words", "max_question_words"))  # most teaching words in view; most words of a question on the board, counted apart
+QUESTION_WORDS = GATE_QUESTION_WORDS - 3  # prompt and options: "Think" is counted too, and two words are left as a margin
+SCENE_WORDS = 6  # one scene writes no more than this, however empty the board is
 MAX_WRITE_S = 5.0  # longest silence the renderer allows for writing a question
 COLUMNS, ROWS_Y = ((60, 930), (990, 1860)), ((60, 520), (560, 1020))
 CLEARED = 0.4  # a board with less than this share of its ink left in view counts as a new one
@@ -2300,7 +2303,7 @@ def lay_out(ls, plan, secs, must=None):
     for i, q in enumerate(qs):
         if i == 0 or boards[i] != boards[i - 1]:
             row, col = 0, 0
-        elif q or qs[i - 1] or col == 1 or (i > 1 and qs[i - 2]):  # a question and the scene after it have a row each: the question's words nearly fill what the gate allows
+        elif q or qs[i - 1] or col == 1 or (i > 1 and qs[i - 2]):  # a question has a row to itself, and the scene after it the whole width below
             row, col = row + 1, 0
         else:
             col = 1
@@ -2309,9 +2312,9 @@ def lay_out(ls, plan, secs, must=None):
         (x0, x1), (y0, y1) = (COLUMNS[0][0], COLUMNS[1][1]) if alone else COLUMNS[col], ROWS_Y[low]
         out.append({"board": boards[i], "row": row, "scroll": 540 if row > 1 and col == 0 else 0, "area": [x0, y0, x1, y1], "where": f"{('upper', 'lower')[low]} {'half' if alone else ('left', 'right')[col]}",
                     **({"at": [110, (40, 540)[low]]} if q else {})})
-    for i, b in enumerate(out):  # words: every view of two rows has to stay under the gate's limit
+    for i, b in enumerate(out):  # teaching words: every view of two rows has to stay under the gate's limit; questions are counted apart
         views = [[k for k, c in enumerate(out) if c["board"] == b["board"] and c["row"] in (r - 1, r)] for r in (b["row"], b["row"] + 1)]
-        b["words"] = QUESTION_WORDS if qs[i] else min((GATE_WORDS - (QUESTION_WORDS + 1) * sum(qs[k] for k in v)) // sum(not qs[k] for k in v) for v in views)
+        b["words"] = QUESTION_WORDS if qs[i] else min(SCENE_WORDS, *(GATE_WORDS // sum(not qs[k] for k in v) for v in views))
     writing = [sum(question_s(s["checkpoint"])) if s["checkpoint"] else 0 for s in scenes]
     free = sum(x for x, q in zip(secs, qs, strict=True) if not q)
     share = max(0.1, min(PACE_SHARE, (0.28 * sum(secs) - sum(writing)) / free))  # what the questions take is taken from the scenes
@@ -2376,7 +2379,7 @@ def board_report(ls):
             print(f"  {s['id']} ({b['seconds']} s) {b['where']}{move}")
             if s["checkpoint"]:
                 n_words = sum(len(words(x)) for x in [s["checkpoint"]["prompt"], *[o["text"] for o in s["checkpoint"]["options"]]])
-                print(f"    question written on the board, about {b['pen_s']} s of pen, {n_words} words" + (f" (over {QUESTION_WORDS}: would be shortened)" if n_words > QUESTION_WORDS else ""))
+                print(f"    question written on the board, about {b['pen_s']} s of pen, {n_words} words of at most {QUESTION_WORDS}" + (": would be shortened" if n_words > QUESTION_WORDS else ""))
                 continue
             n_must = sum(len(words(it["write"])) for it in must.get(s["id"], []) if it["how"] == "written")
             ready = [p for p in s["pictures"] if any(q["name"] == p and q["use"] == "board" for q in plan["pictures"])]
@@ -2388,7 +2391,7 @@ def board_report(ls):
     print(f"\nWHOLE LESSON, {total:.0f} s: {spots[-1]['board']} boards; pen down {pen:.0f} s = {pen / total:.0%} (teacher {ls.pace_target.get('build_time_fraction')}); "
           f"{sum(p['do'] == 'draw' for b in spots for p in b.get('phrases', []))} things drawn, {sum(p['do'] == 'point' for b in spots for p in b.get('phrases', []))} phrases pointed; "
           f"boards seen as new at {at} s, median {statistics.median(gaps):.0f} s apart (teacher {ls.pace_target.get('seconds_between_clears')})")
-    print("The pen rests on the main thing of the last scene (rest_at). What is drawn, and the shorter questions, come from the model and are not shown here.")
+    print("The pen rests on the main thing of the last scene (rest_at). What exactly is drawn comes from the model and is not shown here.")
     return spots
 
 
